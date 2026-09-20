@@ -1948,21 +1948,15 @@ class PreFlightPage extends StatelessWidget {
 
 
 
+
+
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key});
-
-  void _openDiagnostics(BuildContext context) {
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => const DiagnosticsPage(),
-      ),
-    );
-  }
 
   void _openUsbInspector(BuildContext context) {
     Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => const DiagnosticsPage(),
+        builder: (_) => const UsbInspectorPage(),
       ),
     );
   }
@@ -1975,14 +1969,24 @@ class SettingsPage extends StatelessWidget {
     );
   }
 
+  void _openDiagnostics(BuildContext context) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => const DiagnosticsPage(),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFF7F8FA),
+
       appBar: AppBar(
         backgroundColor: Colors.white,
         elevation: 0,
         surfaceTintColor: Colors.white,
+
         title: const Text(
           'Settings',
           style: TextStyle(
@@ -1992,8 +1996,14 @@ class SettingsPage extends StatelessWidget {
           ),
         ),
       ),
+
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(18, 18, 18, 30),
+        padding: const EdgeInsets.fromLTRB(
+          18,
+          20,
+          18,
+          32,
+        ),
         children: [
 
           const _SettingsSectionTitle(
@@ -2002,23 +2012,29 @@ class SettingsPage extends StatelessWidget {
 
           const SizedBox(height: 10),
 
-          _SettingsTile(
-            icon: Icons.usb_rounded,
-            title: 'USB Inspector',
-            subtitle: 'Inspect connected USB devices and endpoints',
-            onTap: () => _openUsbInspector(context),
+          _SettingsGroup(
+            children: [
+              _SettingsTile(
+                icon: Icons.usb_rounded,
+                title: 'USB Inspector',
+                subtitle:
+                    'Inspect connected devices and USB endpoints',
+                onTap: () => _openUsbInspector(context),
+              ),
+
+              _SettingsDivider(),
+
+              _SettingsTile(
+                icon: Icons.article_outlined,
+                title: 'Diagnostic Log',
+                subtitle:
+                    'View, copy and clear communication logs',
+                onTap: () => _openDiagnosticLog(context),
+              ),
+            ],
           ),
 
-          const SizedBox(height: 10),
-
-          _SettingsTile(
-            icon: Icons.description_outlined,
-            title: 'Diagnostic Log',
-            subtitle: 'View, copy and clear connection logs',
-            onTap: () => _openDiagnosticLog(context),
-          ),
-
-          const SizedBox(height: 26),
+          const SizedBox(height: 28),
 
           const _SettingsSectionTitle(
             title: 'Diagnostics',
@@ -2026,14 +2042,19 @@ class SettingsPage extends StatelessWidget {
 
           const SizedBox(height: 10),
 
-          _SettingsTile(
-            icon: Icons.health_and_safety_outlined,
-            title: 'Diagnostics',
-            subtitle: 'USB, connection and system diagnostics',
-            onTap: () => _openDiagnostics(context),
+          _SettingsGroup(
+            children: [
+              _SettingsTile(
+                icon: Icons.health_and_safety_outlined,
+                title: 'Diagnostics',
+                subtitle:
+                    'Connection, USB and system diagnostics',
+                onTap: () => _openDiagnostics(context),
+              ),
+            ],
           ),
 
-          const SizedBox(height: 26),
+          const SizedBox(height: 28),
 
           const _SettingsSectionTitle(
             title: 'Application',
@@ -2041,21 +2062,26 @@ class SettingsPage extends StatelessWidget {
 
           const SizedBox(height: 10),
 
-          const _SettingsTile(
-            icon: Icons.language_rounded,
-            title: 'Language',
-            subtitle: 'English',
+          _SettingsGroup(
+            children: const [
+
+              _SettingsTile(
+                icon: Icons.language_rounded,
+                title: 'Language',
+                subtitle: 'English',
+              ),
+
+              _SettingsDivider(),
+
+              _SettingsTile(
+                icon: Icons.info_outline_rounded,
+                title: 'About FaithControl',
+                subtitle: 'C-FLY controller and diagnostics',
+              ),
+            ],
           ),
 
-          const SizedBox(height: 10),
-
-          const _SettingsTile(
-            icon: Icons.info_outline_rounded,
-            title: 'About FaithControl',
-            subtitle: 'C-FLY controller and diagnostics',
-          ),
-
-          const SizedBox(height: 30),
+          const SizedBox(height: 34),
 
           Center(
             child: Text(
@@ -2063,7 +2089,7 @@ class SettingsPage extends StatelessWidget {
               style: TextStyle(
                 color: Color(0xFF9CA3AF),
                 fontSize: 12,
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.w700,
               ),
             ),
           ),
@@ -2074,7 +2100,7 @@ class SettingsPage extends StatelessWidget {
             child: Text(
               'C-FLY Faith 2 Pro',
               style: TextStyle(
-                color: Color(0xFFB0B6C0),
+                color: Color(0xFFB7BDC7),
                 fontSize: 11,
               ),
             ),
@@ -2096,16 +2122,67 @@ class _SettingsSectionTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(left: 4),
+      padding: const EdgeInsets.only(left: 3),
       child: Text(
         title.toUpperCase(),
         style: const TextStyle(
-          color: Color(0xFF6B7280),
-          fontSize: 12,
-          fontWeight: FontWeight.w700,
-          letterSpacing: 0.8,
+          color: Color(0xFF7A8290),
+          fontSize: 11,
+          fontWeight: FontWeight.w800,
+          letterSpacing: 1.0,
         ),
       ),
+    );
+  }
+}
+
+
+class _SettingsGroup extends StatelessWidget {
+  final List<Widget> children;
+
+  const _SettingsGroup({
+    required this.children,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: const Color(0xFFE7E9ED),
+        ),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x08000000),
+            blurRadius: 12,
+            offset: Offset(0, 4),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(18),
+        child: Column(
+          children: children,
+        ),
+      ),
+    );
+  }
+}
+
+
+class _SettingsDivider extends StatelessWidget {
+  const _SettingsDivider();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Divider(
+      height: 1,
+      thickness: 1,
+      indent: 76,
+      endIndent: 16,
+      color: Color(0xFFEDEFF2),
     );
   }
 }
@@ -2126,44 +2203,28 @@ class _SettingsTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final clickable = onTap != null;
-
     return Material(
       color: Colors.white,
-      borderRadius: BorderRadius.circular(18),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(18),
-        child: Container(
+        child: Padding(
           padding: const EdgeInsets.symmetric(
             horizontal: 16,
-            vertical: 15,
-          ),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(
-              color: const Color(0xFFE5E7EB),
-            ),
-            boxShadow: const [
-              BoxShadow(
-                color: Color(0x0A000000),
-                blurRadius: 10,
-                offset: Offset(0, 3),
-              ),
-            ],
+            vertical: 14,
           ),
           child: Row(
             children: [
+
               Container(
-                width: 46,
-                height: 46,
+                width: 44,
+                height: 44,
                 decoration: BoxDecoration(
                   color: const Color(0xFFF3F4F6),
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(13),
                 ),
                 child: Icon(
                   icon,
-                  size: 22,
+                  size: 21,
                   color: const Color(0xFF374151),
                 ),
               ),
@@ -2172,24 +2233,28 @@ class _SettingsTile extends StatelessWidget {
 
               Expanded(
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment:
+                      CrossAxisAlignment.start,
                   children: [
+
                     Text(
                       title,
                       style: const TextStyle(
                         color: Color(0xFF111827),
-                        fontSize: 15,
+                        fontSize: 14,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
-                    const SizedBox(height: 4),
+
+                    const SizedBox(height: 3),
+
                     Text(
                       subtitle,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        color: Color(0xFF6B7280),
-                        fontSize: 12,
+                        color: Color(0xFF737B87),
+                        fontSize: 11.5,
                         height: 1.35,
                       ),
                     ),
@@ -2197,14 +2262,15 @@ class _SettingsTile extends StatelessWidget {
                 ),
               ),
 
-              if (clickable) ...[
-                const SizedBox(width: 8),
-                const Icon(
-                  Icons.chevron_right_rounded,
-                  color: Color(0xFF9CA3AF),
-                  size: 22,
+              if (onTap != null)
+                const Padding(
+                  padding: EdgeInsets.only(left: 8),
+                  child: Icon(
+                    Icons.chevron_right_rounded,
+                    color: Color(0xFFB0B6C0),
+                    size: 21,
+                  ),
                 ),
-              ],
             ],
           ),
         ),
@@ -2260,12 +2326,17 @@ class _DiagnosticLogPageState
   Future<void> _copyLog() async {
     final buffer = StringBuffer();
 
-    buffer.writeln('=== FAITHCONTROL DIAGNOSTIC LOG ===');
+    buffer.writeln(
+      '=== FAITHCONTROL DIAGNOSTIC LOG ===',
+    );
+
     buffer.writeln();
     buffer.writeln('=== USB RAW RX ===');
 
     if (_logs.isEmpty) {
-      buffer.writeln('No raw RX data available.');
+      buffer.writeln(
+        'No raw RX data available.',
+      );
     } else {
       for (final line in _logs) {
         buffer.writeln(line);
@@ -2276,14 +2347,18 @@ class _DiagnosticLogPageState
     buffer.writeln('=== END ===');
 
     await Clipboard.setData(
-      ClipboardData(text: buffer.toString()),
+      ClipboardData(
+        text: buffer.toString(),
+      ),
     );
 
     if (!mounted) return;
 
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
-        content: Text('Diagnostic log copied'),
+        content: Text(
+          'Diagnostic log copied',
+        ),
         behavior: SnackBarBehavior.floating,
       ),
     );
@@ -2329,13 +2404,13 @@ class _DiagnosticLogPageState
         children: [
 
           Container(
+            color: Colors.white,
             padding: const EdgeInsets.fromLTRB(
               16,
               12,
               16,
               12,
             ),
-            color: Colors.white,
             child: Row(
               children: [
 
@@ -2344,7 +2419,7 @@ class _DiagnosticLogPageState
                     onPressed: _copyLog,
                     icon: const Icon(
                       Icons.copy_rounded,
-                      size: 18,
+                      size: 17,
                     ),
                     label: const Text(
                       'Copy Log',
@@ -2358,7 +2433,7 @@ class _DiagnosticLogPageState
                   onPressed: _clearLog,
                   icon: const Icon(
                     Icons.delete_outline_rounded,
-                    size: 18,
+                    size: 17,
                   ),
                   label: const Text(
                     'Clear',
@@ -2379,7 +2454,7 @@ class _DiagnosticLogPageState
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
                 color: Colors.white,
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(18),
                 border: Border.all(
                   color: const Color(0xFFE5E7EB),
                 ),
@@ -2393,7 +2468,8 @@ class _DiagnosticLogPageState
                           child: Text(
                             'No raw RX data available.',
                             style: TextStyle(
-                              color: Color(0xFF6B7280),
+                              color: Color(0xFF737B87),
+                              fontSize: 13,
                             ),
                           ),
                         )
@@ -2415,6 +2491,466 @@ class _DiagnosticLogPageState
     );
   }
 }
+
+
+class UsbInspectorPage extends StatefulWidget {
+  const UsbInspectorPage({super.key});
+
+  @override
+  State<UsbInspectorPage> createState() =>
+      _UsbInspectorPageState();
+}
+
+
+class _UsbInspectorPageState
+    extends State<UsbInspectorPage> {
+
+  Map<String, dynamic> _details = const {};
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadDetails();
+  }
+
+  Future<void> _loadDetails() async {
+    try {
+      final details = await NativeUsb.details();
+
+      if (!mounted) return;
+
+      setState(() {
+        _details = details;
+        _loading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+
+      setState(() {
+        _details = const {};
+        _loading = false;
+      });
+    }
+  }
+
+  String _value(
+    String key,
+  ) {
+    final value = _details[key];
+
+    if (value == null ||
+        value.toString().isEmpty) {
+      return 'Not available';
+    }
+
+    return value.toString();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final interfaces =
+        (_details['interfaces'] as List?)
+                ?.cast<dynamic>() ??
+            const [];
+
+    return Scaffold(
+      backgroundColor: const Color(0xFFF7F8FA),
+
+      appBar: AppBar(
+        backgroundColor: Colors.white,
+        elevation: 0,
+        surfaceTintColor: Colors.white,
+
+        title: const Text(
+          'USB Inspector',
+          style: TextStyle(
+            color: Color(0xFF111827),
+            fontSize: 20,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+
+        actions: [
+          IconButton(
+            tooltip: 'Refresh',
+            onPressed: _loadDetails,
+            icon: const Icon(
+              Icons.refresh_rounded,
+              color: Color(0xFF374151),
+            ),
+          ),
+        ],
+      ),
+
+      body: _loading
+          ? const Center(
+              child: CircularProgressIndicator(),
+            )
+          : ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+
+                _InspectorStatusCard(),
+
+                const SizedBox(height: 14),
+
+                _InspectorCard(
+                  title: 'USB Device',
+                  icon: Icons.usb_rounded,
+                  children: [
+
+                    _InspectorRow(
+                      title: 'Device',
+                      value: _value(
+                        'deviceName',
+                      ),
+                    ),
+
+                    _InspectorRow(
+                      title: 'Manufacturer',
+                      value: _value(
+                        'manufacturerName',
+                      ),
+                    ),
+
+                    _InspectorRow(
+                      title: 'Product',
+                      value: _value(
+                        'productName',
+                      ),
+                    ),
+
+                    _InspectorRow(
+                      title: 'Vendor ID',
+                      value: _value(
+                        'vendorId',
+                      ),
+                    ),
+
+                    _InspectorRow(
+                      title: 'Product ID',
+                      value: _value(
+                        'productId',
+                      ),
+                    ),
+
+                    _InspectorRow(
+                      title: 'Interfaces',
+                      value: _value(
+                        'interfaceCount',
+                      ),
+                    ),
+
+                    _InspectorRow(
+                      title: 'Permission',
+                      value: _value(
+                        'hasPermission',
+                      ),
+                    ),
+                  ],
+                ),
+
+                const SizedBox(height: 14),
+
+                _InspectorCard(
+                  title: 'Interfaces',
+                  icon: Icons.account_tree_outlined,
+                  children: interfaces.isEmpty
+                      ? const [
+                          Padding(
+                            padding: EdgeInsets.all(4),
+                            child: Text(
+                              'No USB interfaces available.',
+                              style: TextStyle(
+                                color: Color(0xFF737B87),
+                                fontSize: 13,
+                              ),
+                            ),
+                          ),
+                        ]
+                      : interfaces
+                          .map(
+                            (item) => _InterfaceCard(
+                              data:
+                                  Map<String, dynamic>.from(
+                                item as Map,
+                              ),
+                            ),
+                          )
+                          .toList(),
+                ),
+              ],
+            ),
+    );
+  }
+}
+
+
+class _InspectorStatusCard extends StatelessWidget {
+  const _InspectorStatusCard();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: const Color(0xFFE5E7EB),
+        ),
+      ),
+      child: Row(
+        children: [
+
+          Container(
+            width: 46,
+            height: 46,
+            decoration: BoxDecoration(
+              color: const Color(0xFFF3F4F6),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: const Icon(
+              Icons.usb_rounded,
+              color: Color(0xFF374151),
+            ),
+          ),
+
+          const SizedBox(width: 14),
+
+          const Expanded(
+            child: Column(
+              crossAxisAlignment:
+                  CrossAxisAlignment.start,
+              children: [
+
+                Text(
+                  'USB Connection',
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF111827),
+                  ),
+                ),
+
+                SizedBox(height: 4),
+
+                Text(
+                  'Passive inspection only',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: Color(0xFF737B87),
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          Container(
+            width: 9,
+            height: 9,
+            decoration: const BoxDecoration(
+              color: Color(0xFF9CA3AF),
+              shape: BoxShape.circle,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+
+class _InspectorCard extends StatelessWidget {
+  final String title;
+  final IconData icon;
+  final List<Widget> children;
+
+  const _InspectorCard({
+    required this.title,
+    required this.icon,
+    required this.children,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(
+        16,
+        15,
+        16,
+        12,
+      ),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: const Color(0xFFE5E7EB),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment:
+            CrossAxisAlignment.start,
+        children: [
+
+          Row(
+            children: [
+
+              Icon(
+                icon,
+                size: 19,
+                color: const Color(0xFF374151),
+              ),
+
+              const SizedBox(width: 9),
+
+              Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFF111827),
+                ),
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 13),
+
+          ...children,
+        ],
+      ),
+    );
+  }
+}
+
+
+class _InspectorRow extends StatelessWidget {
+  final String title;
+  final String value;
+
+  const _InspectorRow({
+    required this.title,
+    required this.value,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(
+        bottom: 9,
+      ),
+      child: Row(
+        children: [
+
+          Expanded(
+            child: Text(
+              title,
+              style: const TextStyle(
+                fontSize: 12.5,
+                color: Color(0xFF737B87),
+              ),
+            ),
+          ),
+
+          const SizedBox(width: 12),
+
+          Flexible(
+            child: Text(
+              value,
+              textAlign: TextAlign.right,
+              style: const TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+                color: Color(0xFF374151),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+
+class _InterfaceCard extends StatelessWidget {
+  final Map<String, dynamic> data;
+
+  const _InterfaceCard({
+    required this.data,
+  });
+
+  String value(
+    String key,
+  ) {
+    final v = data[key];
+
+    if (v == null) {
+      return '—';
+    }
+
+    return v.toString();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.only(
+        bottom: 10,
+      ),
+      padding: const EdgeInsets.all(13),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF8F9FA),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: const Color(0xFFE7E9ED),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment:
+            CrossAxisAlignment.start,
+        children: [
+
+          Text(
+            'Interface ${value('id')}',
+            style: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: Color(0xFF111827),
+            ),
+          ),
+
+          const SizedBox(height: 8),
+
+          _InspectorRow(
+            title: 'Class',
+            value: value('class'),
+          ),
+
+          _InspectorRow(
+            title: 'Subclass',
+            value: value('subclass'),
+          ),
+
+          _InspectorRow(
+            title: 'Protocol',
+            value: value('protocol'),
+          ),
+
+          _InspectorRow(
+            title: 'Endpoints',
+            value: value('endpointCount'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+
+
+
 
 
 
