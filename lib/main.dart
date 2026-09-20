@@ -183,10 +183,8 @@ class _FaithHomeState extends State<FaithHome> {
         usbConnected: usbDevices.isNotEmpty,
         onScan: scanUsb,
       ),
-      const FlightPage(),
-      const CameraPage(),
-      DiagnosticsPage(
-        usbDevices: usbDevices,
+      PreFlightPage(
+        usbConnected: usbDevices.isNotEmpty,
         scanning: scanning,
         onScan: scanUsb,
       ),
@@ -200,41 +198,54 @@ class _FaithHomeState extends State<FaithHome> {
           children: pages,
         ),
       ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: index,
-        onDestinationSelected: (value) {
-          setState(() => index = value);
-        },
-        height: 68,
-        backgroundColor: Colors.white,
-        indicatorColor: const Color(0xFFE8F0FF),
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.dashboard_outlined),
-            selectedIcon: Icon(Icons.dashboard),
-            label: 'Dashboard',
+      bottomNavigationBar: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 14),
+        child: Container(
+          height: 64,
+          padding: const EdgeInsets.all(6),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(34),
+            border: Border.all(
+              color: const Color(0xFFE5E7EB),
+            ),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x14000000),
+                blurRadius: 18,
+                offset: Offset(0, 6),
+              ),
+            ],
           ),
-          NavigationDestination(
-            icon: Icon(Icons.flight_outlined),
-            selectedIcon: Icon(Icons.flight),
-            label: 'Flight',
+          child: Row(
+            children: [
+              Expanded(
+                child: _NavCapsuleItem(
+                  icon: Icons.home_rounded,
+                  label: 'Home',
+                  selected: index == 0,
+                  onTap: () => setState(() => index = 0),
+                ),
+              ),
+              Expanded(
+                child: _NavCapsuleItem(
+                  icon: Icons.check_circle_outline_rounded,
+                  label: 'Pre-Flight',
+                  selected: index == 1,
+                  onTap: () => setState(() => index = 1),
+                ),
+              ),
+              Expanded(
+                child: _NavCapsuleItem(
+                  icon: Icons.settings_outlined,
+                  label: 'Settings',
+                  selected: index == 2,
+                  onTap: () => setState(() => index = 2),
+                ),
+              ),
+            ],
           ),
-          NavigationDestination(
-            icon: Icon(Icons.camera_alt_outlined),
-            selectedIcon: Icon(Icons.camera_alt),
-            label: 'Camera',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.health_and_safety_outlined),
-            selectedIcon: Icon(Icons.health_and_safety),
-            label: 'Diagnostics',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.settings_outlined),
-            selectedIcon: Icon(Icons.settings),
-            label: 'Settings',
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -1645,6 +1656,286 @@ class DiagnosticGroup extends StatelessWidget {
                     ),
                   ),
                 ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+
+class _NavCapsuleItem extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _NavCapsuleItem({
+    required this.icon,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(28),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          curve: Curves.easeOut,
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          decoration: BoxDecoration(
+            color: selected
+                ? const Color(0xFFF1F5F9)
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(28),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                icon,
+                size: 21,
+                color: selected
+                    ? const Color(0xFF111827)
+                    : const Color(0xFF6B7280),
+              ),
+              const SizedBox(width: 7),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight:
+                        selected ? FontWeight.w700 : FontWeight.w600,
+                    color: selected
+                        ? const Color(0xFF111827)
+                        : const Color(0xFF6B7280),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+
+class PreFlightPage extends StatelessWidget {
+  final bool usbConnected;
+  final bool scanning;
+  final VoidCallback onScan;
+
+  const PreFlightPage({
+    super.key,
+    required this.usbConnected,
+    required this.scanning,
+    required this.onScan,
+  });
+
+  Widget checkRow(
+    String title,
+    String value,
+    bool ok,
+    IconData icon,
+  ) {
+    final color = ok
+        ? const Color(0xFF16A34A)
+        : const Color(0xFF9CA3AF);
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
+        children: [
+          Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              color: color.withOpacity(.08),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(
+              icon,
+              size: 18,
+              color: color,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  value,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: Color(0xFF6B7280),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Icon(
+            ok
+                ? Icons.check_circle_rounded
+                : Icons.remove_circle_outline_rounded,
+            size: 20,
+            color: color,
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ready = usbConnected;
+
+    return Page(
+      title: 'Pre-Flight',
+      subtitle: 'Aircraft readiness check',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          CardBox(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                CardTitle(
+                  icon: Icons.flight_check_rounded,
+                  title: 'Flight Readiness',
+                ),
+                const SizedBox(height: 14),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: ready
+                        ? const Color(0xFF16A34A).withOpacity(.07)
+                        : const Color(0xFFF3F4F6),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        ready
+                            ? Icons.check_circle_rounded
+                            : Icons.info_outline_rounded,
+                        color: ready
+                            ? const Color(0xFF16A34A)
+                            : const Color(0xFF6B7280),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          ready
+                              ? 'Connection detected'
+                              : 'Waiting for aircraft connection',
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          CardBox(
+            child: Column(
+              children: [
+                checkRow(
+                  'Remote',
+                  usbConnected
+                      ? 'Connected'
+                      : 'Not connected',
+                  usbConnected,
+                  Icons.settings_remote_rounded,
+                ),
+                checkRow(
+                  'Aircraft',
+                  usbConnected
+                      ? 'Connection detected'
+                      : 'Not available',
+                  usbConnected,
+                  Icons.flight_rounded,
+                ),
+                checkRow(
+                  'Battery',
+                  'Not available',
+                  false,
+                  Icons.battery_std_rounded,
+                ),
+                checkRow(
+                  'GPS',
+                  'Waiting for telemetry',
+                  false,
+                  Icons.gps_fixed_rounded,
+                ),
+                checkRow(
+                  'Compass',
+                  'Waiting for telemetry',
+                  false,
+                  Icons.explore_rounded,
+                ),
+                checkRow(
+                  'IMU',
+                  'Waiting for telemetry',
+                  false,
+                  Icons.speed_rounded,
+                ),
+                checkRow(
+                  'Gimbal',
+                  'Waiting for telemetry',
+                  false,
+                  Icons.camera_alt_outlined,
+                ),
+                checkRow(
+                  'Camera / SD',
+                  'Waiting for camera data',
+                  false,
+                  Icons.sd_card_outlined,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            height: 48,
+            child: OutlinedButton.icon(
+              onPressed: scanning ? null : onScan,
+              icon: scanning
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                      ),
+                    )
+                  : const Icon(Icons.refresh_rounded),
+              label: Text(
+                scanning ? 'Scanning...' : 'Scan Connection',
               ),
             ),
           ),
