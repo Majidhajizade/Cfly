@@ -855,10 +855,14 @@ class CameraPage extends StatelessWidget {
 
 class DiagnosticsPage extends StatefulWidget {
   final List<Map<String, dynamic>> usbDevices;
+  final bool scanning;
+  final VoidCallback? onScan;
 
   const DiagnosticsPage({
     super.key,
     this.usbDevices = const [],
+    this.scanning = false,
+    this.onScan,
   });
 
   @override
@@ -1052,7 +1056,7 @@ class _DiagnosticsPageState extends State<DiagnosticsPage> {
                   children: [
                     StateBadge(
                       text: connected ? "DEVICE DETECTED" : "NOT DETECTED",
-                      active: connected,
+                      color: connected ? const Color(0xFF16A34A) : const Color(0xFF6B7280),
                     ),
                     const Spacer(),
                     IconButton(
@@ -1243,7 +1247,7 @@ class _UsbInspectorCard extends StatelessWidget {
                 text: details["hasPermission"] == true
                     ? "PERMISSION GRANTED"
                     : "PERMISSION REQUIRED",
-                active: details["hasPermission"] == true,
+                color: details["hasPermission"] == true ? const Color(0xFF16A34A) : const Color(0xFFDC2626),
               ),
             ],
           ),
@@ -1516,7 +1520,7 @@ class _RawUsbMonitorCard extends StatelessWidget {
             children: [
               StateBadge(
                 text: logging ? "RX ACTIVE" : "STOPPED",
-                active: logging,
+                color: logging ? const Color(0xFF16A34A) : const Color(0xFF6B7280),
               ),
 
               const Spacer(),
@@ -1588,6 +1592,61 @@ class _RawUsbMonitorCard extends StatelessWidget {
                       );
                     },
                   ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+
+class DiagnosticGroup extends StatelessWidget {
+  final String title;
+  final IconData icon;
+  final List<List<String>> items;
+
+  const DiagnosticGroup({
+    super.key,
+    required this.title,
+    required this.icon,
+    required this.items,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return CardBox(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          CardTitle(
+            icon: icon,
+            title: title,
+          ),
+          const SizedBox(height: 14),
+          ...items.map(
+            (item) => Padding(
+              padding: const EdgeInsets.only(bottom: 9),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      item[0],
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    item[1],
+                    style: const TextStyle(
+                      fontSize: 13,
+                      color: Color(0xFF6B7280),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
         ],
       ),
