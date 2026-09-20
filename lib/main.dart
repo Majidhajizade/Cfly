@@ -245,17 +245,19 @@ class Logo extends StatelessWidget {
 
 class CardBox extends StatelessWidget {
   final Widget child;
+  final EdgeInsetsGeometry? padding;
 
   const CardBox({
     super.key,
     required this.child,
+    this.padding,
   });
 
   @override
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(17),
+      padding: padding ?? const EdgeInsets.all(17),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(18),
