@@ -864,6 +864,8 @@ class CameraPage extends StatelessWidget {
 // ============================================================
 
 
+
+
 class DiagnosticsPage extends StatefulWidget {
   final List<Map<String, dynamic>> usbDevices;
   final bool scanning;
@@ -877,732 +879,377 @@ class DiagnosticsPage extends StatefulWidget {
   });
 
   @override
-  State<DiagnosticsPage> createState() => _DiagnosticsPageState();
+  State<DiagnosticsPage> createState() =>
+      _DiagnosticsPageState();
 }
 
-class _DiagnosticsPageState extends State<DiagnosticsPage> {
-  List<Map<String, dynamic>> _devices = [];
-  Map<String, dynamic>? _details;
 
-  bool _loading = false;
-  bool _logging = false;
+class _DiagnosticsPageState
+    extends State<DiagnosticsPage> {
 
-  List<String> _rawLines = [];
+  Map<String, dynamic> _usbDetails = const {};
+  bool _loading = true;
 
   @override
   void initState() {
     super.initState();
-    _scanUsb();
+    _loadDiagnostics();
   }
 
-  Future<void> _scanUsb() async {
-    setState(() {
-      _loading = true;
-    });
-
-    try {
-      final devices = await NativeUsb.devices();
-
-      if (!mounted) return;
-
-      setState(() {
-        _devices = devices;
-      });
-    } catch (_) {
-      if (!mounted) return;
-
-      setState(() {
-        _devices = [];
-      });
-    } finally {
-      if (!mounted) return;
-
-      setState(() {
-        _loading = false;
-      });
-    }
-  }
-
-  Future<void> _requestPermission() async {
-    if (_devices.isEmpty) {
-      await _scanUsb();
-    }
-
-    if (_devices.isEmpty) {
-      _showMessage("No USB device detected.");
-      return;
-    }
-
-    try {
-      await NativeUsb.requestPermission(0);
-
-      _showMessage(
-        "USB permission request sent. Press Inspect again after Android responds.",
-      );
-    } catch (_) {
-      _showMessage("USB permission request failed.");
-    }
-  }
-
-  Future<void> _inspectUsb() async {
-    setState(() {
-      _loading = true;
-    });
-
+  Future<void> _loadDiagnostics() async {
     try {
       final details = await NativeUsb.details();
 
       if (!mounted) return;
 
       setState(() {
-        _details = details;
+        _usbDetails = details;
+        _loading = false;
       });
     } catch (_) {
       if (!mounted) return;
 
-      _showMessage("Unable to inspect USB device.");
-    } finally {
-      if (!mounted) return;
-
       setState(() {
+        _usbDetails = const {};
         _loading = false;
       });
     }
   }
 
-  Future<void> _startLogger() async {
-    try {
-      await NativeUsb.startLogging();
+  String _value(String key) {
+    final value = _usbDetails[key];
 
-      if (!mounted) return;
-
-      setState(() {
-        _logging = true;
-      });
-
-      _refreshRawLog();
-    } catch (_) {
-      _showMessage("Unable to start USB RX monitor.");
+    if (value == null ||
+        value.toString().isEmpty) {
+      return 'Not available';
     }
+
+    return value.toString();
   }
 
-  Future<void> _stopLogger() async {
-    try {
-      await NativeUsb.stopLogging();
-
-      if (!mounted) return;
-
-      setState(() {
-        _logging = false;
-      });
-    } catch (_) {
-      _showMessage("Unable to stop USB RX monitor.");
-    }
-  }
-
-  Future<void> _refreshRawLog() async {
-    if (!_logging) return;
-
-    try {
-      final lines = await NativeUsb.rawLog();
-
-      if (!mounted) return;
-
-      setState(() {
-        _rawLines = lines;
-      });
-
-      Future.delayed(const Duration(milliseconds: 350), () {
-        if (mounted && _logging) {
-          _refreshRawLog();
-        }
-      });
-    } catch (_) {}
-  }
-
-  Future<void> _clearLog() async {
-    try {
-      await NativeUsb.clearLog();
-
-      if (!mounted) return;
-
-      setState(() {
-        _rawLines = [];
-      });
-    } catch (_) {}
-  }
-
-  void _showMessage(String message) {
-    if (!mounted) return;
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
+  bool get _hasUsb {
+    return widget.usbDevices.isNotEmpty ||
+        _usbDetails.isNotEmpty;
   }
 
   @override
   Widget build(BuildContext context) {
-    final connected = _devices.isNotEmpty;
+    return Scaffold(
+      backgroundColor: const Color(0xFFF7F8FA),
 
-    return Page(
-      title: "Diagnostics",
-      subtitle: "Hardware communication and system inspection",
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          CardBox(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+      appBar: AppBar(
+        backgroundColor: Colors.white,
+        elevation: 0,
+        surfaceTintColor: Colors.white,
+
+        title: const Text(
+          'Diagnostics',
+          style: TextStyle(
+            color: Color(0xFF111827),
+            fontSize: 20,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+
+        actions: [
+          IconButton(
+            tooltip: 'Refresh',
+            onPressed: _loadDiagnostics,
+            icon: const Icon(
+              Icons.refresh_rounded,
+              color: Color(0xFF374151),
+            ),
+          ),
+        ],
+      ),
+
+      body: _loading
+          ? const Center(
+              child: CircularProgressIndicator(),
+            )
+          : ListView(
+              padding: const EdgeInsets.fromLTRB(
+                16,
+                18,
+                16,
+                30,
+              ),
               children: [
-                const CardTitle(
-                  icon: Icons.usb_rounded,
-                  title: "USB Communication",
+
+                _DiagnosticConnectionCard(
+                  connected: _hasUsb,
                 ),
+
                 const SizedBox(height: 14),
 
-                Row(
-                  children: [
-                    StateBadge(
-                      text: connected ? "DEVICE DETECTED" : "NOT DETECTED",
-                      color: connected ? const Color(0xFF16A34A) : const Color(0xFF6B7280),
+                _DiagnosticSection(
+                  title: 'USB Connection',
+                  icon: Icons.usb_rounded,
+                  items: [
+                    _DiagnosticRow(
+                      label: 'Device',
+                      value: _value(
+                        'deviceName',
+                      ),
                     ),
-                    const Spacer(),
-                    IconButton(
-                      tooltip: "Scan USB",
-                      onPressed: _loading ? null : _scanUsb,
-                      icon: const Icon(Icons.refresh_rounded),
+                    _DiagnosticRow(
+                      label: 'Manufacturer',
+                      value: _value(
+                        'manufacturerName',
+                      ),
+                    ),
+                    _DiagnosticRow(
+                      label: 'Product',
+                      value: _value(
+                        'productName',
+                      ),
+                    ),
+                    _DiagnosticRow(
+                      label: 'Vendor ID',
+                      value: _value(
+                        'vendorId',
+                      ),
+                    ),
+                    _DiagnosticRow(
+                      label: 'Product ID',
+                      value: _value(
+                        'productId',
+                      ),
+                    ),
+                    _DiagnosticRow(
+                      label: 'Permission',
+                      value: _value(
+                        'hasPermission',
+                      ),
                     ),
                   ],
                 ),
 
                 const SizedBox(height: 14),
 
-                if (_loading)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 10),
-                    child: LinearProgressIndicator(minHeight: 2),
-                  ),
+                _DiagnosticSection(
+                  title: 'System Checks',
+                  icon: Icons.memory_rounded,
+                  items: [
+                    _DiagnosticStatusRow(
+                      label: 'USB Service',
+                      status: _hasUsb
+                          ? 'Detected'
+                          : 'Not available',
+                      active: _hasUsb,
+                    ),
+                    _DiagnosticStatusRow(
+                      label: 'USB Permission',
+                      status:
+                          _value('hasPermission'),
+                      active:
+                          _value('hasPermission')
+                              .toLowerCase() ==
+                          'true',
+                    ),
+                    _DiagnosticStatusRow(
+                      label: 'Telemetry',
+                      status:
+                          'Waiting for telemetry',
+                      active: false,
+                    ),
+                    _DiagnosticStatusRow(
+                      label: 'Aircraft',
+                      status:
+                          'Not detected',
+                      active: false,
+                    ),
+                  ],
+                ),
 
-                if (!connected && !_loading)
-                  const Info(
-                    "Status",
-                    "No USB device detected",
-                  ),
+                const SizedBox(height: 14),
 
-                if (connected) ...[
-                  const SizedBox(height: 4),
+                _DiagnosticSection(
+                  title: 'Flight Systems',
+                  icon: Icons.flight_takeoff_rounded,
+                  items: [
+                    _DiagnosticStatusRow(
+                      label: 'GPS',
+                      status: 'Not available',
+                      active: false,
+                    ),
+                    _DiagnosticStatusRow(
+                      label: 'Compass',
+                      status: 'Not available',
+                      active: false,
+                    ),
+                    _DiagnosticStatusRow(
+                      label: 'IMU',
+                      status: 'Not available',
+                      active: false,
+                    ),
+                    _DiagnosticStatusRow(
+                      label: 'Gimbal',
+                      status: 'Not available',
+                      active: false,
+                    ),
+                    _DiagnosticStatusRow(
+                      label: 'Camera',
+                      status: 'Not available',
+                      active: false,
+                    ),
+                  ],
+                ),
 
-                  Info(
-                    "Device",
-                    _devices.first["productName"]?.toString() ??
-                        "USB Device",
-                  ),
+                const SizedBox(height: 14),
 
-                  Info(
-                    "Manufacturer",
-                    _devices.first["manufacturerName"]?.toString() ??
-                        "—",
-                  ),
+                _DiagnosticSection(
+                  title: 'Safety',
+                  icon: Icons.shield_outlined,
+                  items: [
+                    _DiagnosticStatusRow(
+                      label: 'Flight Commands',
+                      status: 'Disabled',
+                      active: false,
+                    ),
+                    _DiagnosticStatusRow(
+                      label: 'Protocol Mode',
+                      status: 'Receive-only',
+                      active: true,
+                    ),
+                    _DiagnosticStatusRow(
+                      label: 'Raw RX Logging',
+                      status: 'Available',
+                      active: true,
+                    ),
+                  ],
+                ),
 
-                  Info(
-                    "VID",
-                    _devices.first["vendorId"]?.toString() ?? "—",
-                  ),
+                const SizedBox(height: 20),
 
-                  Info(
-                    "PID",
-                    _devices.first["productId"]?.toString() ?? "—",
-                  ),
-
-                  Info(
-                    "Interfaces",
-                    _devices.first["interfaceCount"]?.toString() ?? "—",
-                  ),
-
-                  const SizedBox(height: 16),
-
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      OutlinedButton.icon(
-                        onPressed: _requestPermission,
-                        icon: const Icon(Icons.lock_open_rounded),
-                        label: const Text("Request Permission"),
+                if (widget.onScan != null)
+                  SizedBox(
+                    height: 48,
+                    child: OutlinedButton.icon(
+                      onPressed: widget.scanning
+                          ? null
+                          : widget.onScan,
+                      icon: widget.scanning
+                          ? const SizedBox(
+                              width: 17,
+                              height: 17,
+                              child:
+                                  CircularProgressIndicator(
+                                strokeWidth: 2,
+                              ),
+                            )
+                          : const Icon(
+                              Icons.search_rounded,
+                            ),
+                      label: Text(
+                        widget.scanning
+                            ? 'Scanning...'
+                            : 'Scan Connection',
                       ),
-                      FilledButton.icon(
-                        onPressed: _loading ? null : _inspectUsb,
-                        icon: const Icon(Icons.search_rounded),
-                        label: const Text("Inspect USB"),
-                      ),
-                    ],
+                    ),
                   ),
-                ],
+              ],
+            ),
+    );
+  }
+}
+
+
+class _DiagnosticConnectionCard
+    extends StatelessWidget {
+
+  final bool connected;
+
+  const _DiagnosticConnectionCard({
+    required this.connected,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: const Color(0xFFE5E7EB),
+        ),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x08000000),
+            blurRadius: 12,
+            offset: Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+
+          Container(
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(
+              color: connected
+                  ? const Color(0xFFF0FDF4)
+                  : const Color(0xFFF3F4F6),
+              borderRadius:
+                  BorderRadius.circular(14),
+            ),
+            child: Icon(
+              connected
+                  ? Icons.link_rounded
+                  : Icons.link_off_rounded,
+              color: connected
+                  ? const Color(0xFF15803D)
+                  : const Color(0xFF6B7280),
+              size: 23,
+            ),
+          ),
+
+          const SizedBox(width: 14),
+
+          Expanded(
+            child: Column(
+              crossAxisAlignment:
+                  CrossAxisAlignment.start,
+              children: [
+
+                Text(
+                  connected
+                      ? 'USB Device Detected'
+                      : 'No USB Device Detected',
+                  style: const TextStyle(
+                    color: Color(0xFF111827),
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+
+                const SizedBox(height: 4),
+
+                Text(
+                  connected
+                      ? 'Connection is available for inspection'
+                      : 'Connect the controller and scan again',
+                  style: const TextStyle(
+                    color: Color(0xFF737B87),
+                    fontSize: 12,
+                    height: 1.35,
+                  ),
+                ),
               ],
             ),
           ),
 
-          const SizedBox(height: 16),
-
-          if (_details != null)
-            _UsbInspectorCard(
-              details: _details!,
-            ),
-
-          const SizedBox(height: 16),
-
-          _RawUsbMonitorCard(
-            logging: _logging,
-            lines: _rawLines,
-            onStart: _startLogger,
-            onStop: _stopLogger,
-            onClear: _clearLog,
-          ),
-
-          const SizedBox(height: 16),
-
-          DiagnosticGroup(
-            title: "Aircraft",
-            icon: Icons.flight_rounded,
-            items: [
-              ["Connection", "Not Available"],
-              ["Battery", "Not Available"],
-              ["Flight Controller", "Not Available"],
-              ["ESC / Motors", "Not Available"],
-            ],
-          ),
-
-          const SizedBox(height: 12),
-
-          DiagnosticGroup(
-            title: "Sensors",
-            icon: Icons.sensors_rounded,
-            items: [
-              ["IMU", "Not Available"],
-              ["Gyroscope", "Not Available"],
-              ["Accelerometer", "Not Available"],
-              ["Compass", "Not Available"],
-              ["Barometer", "Not Available"],
-              ["GPS / GLONASS", "Not Available"],
-              ["Optical Flow", "Not Available"],
-              ["Ultrasonic", "Not Available"],
-              ["Obstacle Avoidance", "Not Available"],
-            ],
-          ),
-
-          const SizedBox(height: 12),
-
-          DiagnosticGroup(
-            title: "Gimbal",
-            icon: Icons.videocam_rounded,
-            items: [
-              ["Connection", "Not Available"],
-              ["Roll", "Not Available"],
-              ["Pitch", "Not Available"],
-              ["Yaw", "Not Available"],
-              ["Gimbal IMU", "Not Available"],
-              ["Calibration", "Not Available"],
-              ["Horizon Alignment", "Not Available"],
-              ["Motor Status", "Not Available"],
-            ],
-          ),
-
-          const SizedBox(height: 12),
-
-          DiagnosticGroup(
-            title: "Camera",
-            icon: Icons.camera_alt_rounded,
-            items: [
-              ["Connection", "Not Available"],
-              ["Live View", "Not Available"],
-              ["Recording", "Not Available"],
-              ["SD Card", "Not Available"],
-              ["Camera Status", "Not Available"],
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _UsbInspectorCard extends StatelessWidget {
-  final Map<String, dynamic> details;
-
-  const _UsbInspectorCard({
-    required this.details,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final interfaces =
-        (details["interfaces"] as List?) ?? const [];
-
-    return CardBox(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const CardTitle(
-            icon: Icons.account_tree_rounded,
-            title: "USB Inspector",
-          ),
-
-          const SizedBox(height: 14),
-
-          Row(
-            children: [
-              StateBadge(
-                text: details["hasPermission"] == true
-                    ? "PERMISSION GRANTED"
-                    : "PERMISSION REQUIRED",
-                color: details["hasPermission"] == true ? const Color(0xFF16A34A) : const Color(0xFFDC2626),
-              ),
-            ],
-          ),
-
-          const SizedBox(height: 14),
-
-          Info(
-            "Device",
-            details["productName"]?.toString() ?? "—",
-          ),
-
-          Info(
-            "Manufacturer",
-            details["manufacturerName"]?.toString() ?? "—",
-          ),
-
-          Info(
-            "VID",
-            details["vendorId"]?.toString() ?? "—",
-          ),
-
-          Info(
-            "PID",
-            details["productId"]?.toString() ?? "—",
-          ),
-
-          Info(
-            "Interfaces",
-            interfaces.length.toString(),
-          ),
-
-          const SizedBox(height: 18),
-
-          if (interfaces.isEmpty)
-            const Info(
-              "Inspector",
-              "No interface information available",
-            ),
-
-          ...List.generate(
-            interfaces.length,
-            (index) {
-              final item =
-                  Map<String, dynamic>.from(
-                interfaces[index] as Map,
-              );
-
-              return _UsbInterfaceTile(
-                index: index,
-                data: item,
-              );
-            },
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _UsbInterfaceTile extends StatelessWidget {
-  final int index;
-  final Map<String, dynamic> data;
-
-  const _UsbInterfaceTile({
-    required this.index,
-    required this.data,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final endpoints =
-        (data["endpoints"] as List?) ?? const [];
-
-    return Container(
-      width: double.infinity,
-      margin: const EdgeInsets.only(top: 10),
-      padding: const EdgeInsets.all(13),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF8FAFC),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: const Color(0xFFE5E7EB),
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            "Interface ${data["id"] ?? index}",
-            style: const TextStyle(
-              fontWeight: FontWeight.w700,
-              fontSize: 15,
-            ),
-          ),
-
-          const SizedBox(height: 8),
-
-          Info(
-            "Class",
-            data["class"]?.toString() ?? "—",
-          ),
-
-          Info(
-            "Subclass",
-            data["subclass"]?.toString() ?? "—",
-          ),
-
-          Info(
-            "Protocol",
-            data["protocol"]?.toString() ?? "—",
-          ),
-
-          Info(
-            "Endpoints",
-            endpoints.length.toString(),
-          ),
-
-          if (endpoints.isNotEmpty) ...[
-            const SizedBox(height: 8),
-
-            const Text(
-              "Endpoints",
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-
-            const SizedBox(height: 6),
-
-            ...List.generate(
-              endpoints.length,
-              (endpointIndex) {
-                final endpoint =
-                    Map<String, dynamic>.from(
-                  endpoints[endpointIndex] as Map,
-                );
-
-                return _UsbEndpointRow(
-                  data: endpoint,
-                );
-              },
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _UsbEndpointRow extends StatelessWidget {
-  final Map<String, dynamic> data;
-
-  const _UsbEndpointRow({
-    required this.data,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final direction =
-        data["direction"]?.toString() ?? "—";
-
-    final type =
-        data["type"]?.toString() ?? "—";
-
-    return Container(
-      margin: const EdgeInsets.only(top: 5),
-      padding: const EdgeInsets.symmetric(
-        horizontal: 10,
-        vertical: 8,
-      ),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-          color: const Color(0xFFE5E7EB),
-        ),
-      ),
-      child: Row(
-        children: [
-          Icon(
-            direction == "IN"
-                ? Icons.south_rounded
-                : Icons.north_rounded,
-            size: 17,
-          ),
-
-          const SizedBox(width: 8),
-
-          Expanded(
-            child: Text(
-              "0x${data["address"]?.toString() ?? "—"}",
-              style: const TextStyle(
-                fontWeight: FontWeight.w600,
-                fontSize: 13,
-              ),
-            ),
-          ),
-
-          Text(
-            direction,
-            style: const TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-
-          const SizedBox(width: 10),
-
-          Text(
-            type,
-            style: const TextStyle(
-              fontSize: 12,
-            ),
-          ),
-
-          const SizedBox(width: 10),
-
-          Text(
-            "${data["maxPacketSize"] ?? "—"} B",
-            style: const TextStyle(
-              fontSize: 12,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _RawUsbMonitorCard extends StatelessWidget {
-  final bool logging;
-  final List<String> lines;
-  final VoidCallback onStart;
-  final VoidCallback onStop;
-  final VoidCallback onClear;
-
-  const _RawUsbMonitorCard({
-    required this.logging,
-    required this.lines,
-    required this.onStart,
-    required this.onStop,
-    required this.onClear,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return CardBox(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const CardTitle(
-            icon: Icons.terminal_rounded,
-            title: "Raw USB Monitor",
-          ),
-
-          const SizedBox(height: 6),
-
-          const Text(
-            "Receive-only monitor. No outbound commands are sent.",
-            style: TextStyle(
-              fontSize: 12,
-              color: Color(0xFF6B7280),
-            ),
-          ),
-
-          const SizedBox(height: 14),
-
-          Row(
-            children: [
-              StateBadge(
-                text: logging ? "RX ACTIVE" : "STOPPED",
-                color: logging ? const Color(0xFF16A34A) : const Color(0xFF6B7280),
-              ),
-
-              const Spacer(),
-
-              if (!logging)
-                FilledButton.icon(
-                  onPressed: onStart,
-                  icon: const Icon(Icons.play_arrow_rounded),
-                  label: const Text("START RX"),
-                )
-              else
-                OutlinedButton.icon(
-                  onPressed: onStop,
-                  icon: const Icon(Icons.stop_rounded),
-                  label: const Text("STOP"),
-                ),
-            ],
-          ),
-
-          const SizedBox(height: 10),
-
-          Align(
-            alignment: Alignment.centerRight,
-            child: TextButton.icon(
-              onPressed: onClear,
-              icon: const Icon(Icons.delete_outline_rounded),
-              label: const Text("CLEAR"),
-            ),
-          ),
-
-          const SizedBox(height: 4),
-
           Container(
-            width: double.infinity,
-            height: 220,
-            padding: const EdgeInsets.all(12),
+            width: 9,
+            height: 9,
             decoration: BoxDecoration(
-              color: const Color(0xFFF8FAFC),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(
-                color: const Color(0xFFE5E7EB),
-              ),
+              color: connected
+                  ? const Color(0xFF22C55E)
+                  : const Color(0xFFD1D5DB),
+              shape: BoxShape.circle,
             ),
-            child: lines.isEmpty
-                ? const Center(
-                    child: Text(
-                      "No received USB data",
-                      style: TextStyle(
-                        color: Color(0xFF6B7280),
-                        fontSize: 13,
-                      ),
-                    ),
-                  )
-                : ListView.builder(
-                    itemCount: lines.length,
-                    itemBuilder: (context, index) {
-                      return Padding(
-                        padding: const EdgeInsets.only(
-                          bottom: 4,
-                        ),
-                        child: SelectableText(
-                          lines[index],
-                          style: const TextStyle(
-                            fontFamily: "monospace",
-                            fontSize: 11,
-                            height: 1.35,
-                          ),
-                        ),
-                      );
-                    },
-                  ),
           ),
         ],
       ),
@@ -1611,13 +1258,14 @@ class _RawUsbMonitorCard extends StatelessWidget {
 }
 
 
-class DiagnosticGroup extends StatelessWidget {
+class _DiagnosticSection
+    extends StatelessWidget {
+
   final String title;
   final IconData icon;
-  final List<List<String>> items;
+  final List<Widget> items;
 
-  const DiagnosticGroup({
-    super.key,
+  const _DiagnosticSection({
     required this.title,
     required this.icon,
     required this.items,
@@ -1625,37 +1273,96 @@ class DiagnosticGroup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return CardBox(
+    return Container(
+      padding: const EdgeInsets.fromLTRB(
+        16,
+        15,
+        16,
+        12,
+      ),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: const Color(0xFFE5E7EB),
+        ),
+      ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment:
+            CrossAxisAlignment.start,
         children: [
-          CardTitle(
-            icon: icon,
-            title: title,
+
+          Row(
+            children: [
+
+              Icon(
+                icon,
+                size: 19,
+                color: const Color(0xFF374151),
+              ),
+
+              const SizedBox(width: 9),
+
+              Text(
+                title,
+                style: const TextStyle(
+                  color: Color(0xFF111827),
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 14),
-          ...items.map(
-            (item) => Padding(
-              padding: const EdgeInsets.only(bottom: 9),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      item[0],
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                  Text(
-                    item[1],
-                    style: const TextStyle(
-                      fontSize: 13,
-                      color: Color(0xFF6B7280),
-                    ),
-                  ),
-                ],
+
+          const SizedBox(height: 13),
+
+          ...items,
+        ],
+      ),
+    );
+  }
+}
+
+
+class _DiagnosticRow extends StatelessWidget {
+
+  final String label;
+  final String value;
+
+  const _DiagnosticRow({
+    required this.label,
+    required this.value,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(
+        bottom: 9,
+      ),
+      child: Row(
+        children: [
+
+          Expanded(
+            child: Text(
+              label,
+              style: const TextStyle(
+                color: Color(0xFF737B87),
+                fontSize: 12.5,
+              ),
+            ),
+          ),
+
+          const SizedBox(width: 12),
+
+          Flexible(
+            child: Text(
+              value,
+              textAlign: TextAlign.right,
+              style: const TextStyle(
+                color: Color(0xFF374151),
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
               ),
             ),
           ),
@@ -1664,6 +1371,75 @@ class DiagnosticGroup extends StatelessWidget {
     );
   }
 }
+
+
+class _DiagnosticStatusRow
+    extends StatelessWidget {
+
+  final String label;
+  final String status;
+  final bool active;
+
+  const _DiagnosticStatusRow({
+    required this.label,
+    required this.status,
+    required this.active,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(
+        bottom: 10,
+      ),
+      child: Row(
+        children: [
+
+          Container(
+            width: 8,
+            height: 8,
+            margin: const EdgeInsets.only(
+              right: 10,
+            ),
+            decoration: BoxDecoration(
+              color: active
+                  ? const Color(0xFF22C55E)
+                  : const Color(0xFFD1D5DB),
+              shape: BoxShape.circle,
+            ),
+          ),
+
+          Expanded(
+            child: Text(
+              label,
+              style: const TextStyle(
+                color: Color(0xFF374151),
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+
+          Text(
+            status,
+            textAlign: TextAlign.right,
+            style: TextStyle(
+              color: active
+                  ? const Color(0xFF15803D)
+                  : const Color(0xFF737B87),
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+
+
+
 
 
 class _NavCapsuleItem extends StatelessWidget {
