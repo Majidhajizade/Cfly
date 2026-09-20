@@ -1,5 +1,4 @@
 import 'dart:convert';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -13,8 +12,8 @@ class FaithControlApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'FaithControl',
       debugShowCheckedModeBanner: false,
+      title: 'FaithControl',
       theme: ThemeData(
         useMaterial3: true,
         brightness: Brightness.light,
@@ -23,82 +22,55 @@ class FaithControlApp extends StatelessWidget {
           seedColor: const Color(0xFF2563EB),
           brightness: Brightness.light,
         ),
-        fontFamily: 'sans',
-        appBarTheme: const AppBarTheme(
-          backgroundColor: Colors.white,
-          foregroundColor: Color(0xFF111827),
-          elevation: 0,
-          centerTitle: false,
-        ),
       ),
-      home: const MainShell(),
+      home: const FaithHome(),
     );
   }
 }
 
 // ============================================================
-// Native USB bridge
+// USB
 // ============================================================
 
 class NativeUsb {
-  static const MethodChannel _channel =
+  static const MethodChannel channel =
       MethodChannel('faithcontrol/usb');
 
-  static Future<List<Map<String, dynamic>>> getDevices() async {
+  static Future<List<Map<String, dynamic>>> devices() async {
     try {
-      final result = await _channel.invokeMethod('getUsbDevices');
+      final result = await channel.invokeMethod('getUsbDevices');
 
-      if (result == null) {
-        return [];
-      }
+      if (result == null) return [];
 
-      final decoded = jsonDecode(result.toString());
+      final data = jsonDecode(result.toString());
 
-      if (decoded is! List) {
-        return [];
-      }
+      if (data is! List) return [];
 
-      return decoded
+      return data
           .map<Map<String, dynamic>>(
-            (item) => Map<String, dynamic>.from(item as Map),
+            (e) => Map<String, dynamic>.from(e),
           )
           .toList();
     } catch (_) {
       return [];
     }
   }
-
-  static Future<String?> requestPermission(int index) async {
-    try {
-      final result = await _channel.invokeMethod(
-        'requestUsbPermission',
-        {'index': index},
-      );
-
-      return result?.toString();
-    } catch (_) {
-      return null;
-    }
-  }
 }
 
 // ============================================================
-// App shell
+// HOME
 // ============================================================
 
-class MainShell extends StatefulWidget {
-  const MainShell({super.key});
+class FaithHome extends StatefulWidget {
+  const FaithHome({super.key});
 
   @override
-  State<MainShell> createState() => _MainShellState();
+  State<FaithHome> createState() => _FaithHomeState();
 }
 
-class _MainShellState extends State<MainShell> {
-  int selectedIndex = 0;
-
-  bool usbConnected = false;
-  bool usbScanning = false;
-
+class _FaithHomeState extends State<FaithHome> {
+  int index = 0;
+  bool scanning = false;
   List<Map<String, dynamic>> usbDevices = [];
 
   @override
@@ -108,26 +80,17 @@ class _MainShellState extends State<MainShell> {
   }
 
   Future<void> scanUsb() async {
-    if (usbScanning) return;
+    if (scanning) return;
 
-    setState(() {
-      usbScanning = true;
-    });
+    setState(() => scanning = true);
 
-    final devices = await NativeUsb.getDevices();
+    final devices = await NativeUsb.devices();
 
     if (!mounted) return;
 
     setState(() {
       usbDevices = devices;
-      usbConnected = devices.isNotEmpty;
-      usbScanning = false;
-    });
-  }
-
-  void selectPage(int index) {
-    setState(() {
-      selectedIndex = index;
+      scanning = false;
     });
   }
 
@@ -135,19 +98,14 @@ class _MainShellState extends State<MainShell> {
   Widget build(BuildContext context) {
     final pages = [
       DashboardPage(
-        usbConnected: usbConnected,
-        usbDevices: usbDevices,
-        usbScanning: usbScanning,
+        usbConnected: usbDevices.isNotEmpty,
         onScan: scanUsb,
-        onOpenDiagnostics: () => selectPage(3),
-        onOpenCamera: () => selectPage(2),
       ),
       const FlightPage(),
       const CameraPage(),
       DiagnosticsPage(
-        usbConnected: usbConnected,
         usbDevices: usbDevices,
-        usbScanning: usbScanning,
+        scanning: scanning,
         onScan: scanUsb,
       ),
       const SettingsPage(),
@@ -155,85 +113,61 @@ class _MainShellState extends State<MainShell> {
 
     return Scaffold(
       body: SafeArea(
-        child: Row(
-          children: [
-            NavigationRail(
-              backgroundColor: Colors.white,
-              selectedIndex: selectedIndex,
-              onDestinationSelected: selectPage,
-              labelType: NavigationRailLabelType.all,
-              minWidth: 92,
-              selectedIconTheme: const IconThemeData(
-                color: Color(0xFF2563EB),
-              ),
-              unselectedIconTheme: const IconThemeData(
-                color: Color(0xFF64748B),
-              ),
-              selectedLabelTextStyle: const TextStyle(
-                color: Color(0xFF2563EB),
-                fontWeight: FontWeight.w700,
-                fontSize: 11,
-              ),
-              unselectedLabelTextStyle: const TextStyle(
-                color: Color(0xFF64748B),
-                fontSize: 11,
-              ),
-              destinations: const [
-                NavigationRailDestination(
-                  icon: Icon(Icons.dashboard_outlined),
-                  selectedIcon: Icon(Icons.dashboard_rounded),
-                  label: Text('Dashboard'),
-                ),
-                NavigationRailDestination(
-                  icon: Icon(Icons.flight_outlined),
-                  selectedIcon: Icon(Icons.flight),
-                  label: Text('Flight'),
-                ),
-                NavigationRailDestination(
-                  icon: Icon(Icons.camera_alt_outlined),
-                  selectedIcon: Icon(Icons.camera_alt),
-                  label: Text('Camera'),
-                ),
-                NavigationRailDestination(
-                  icon: Icon(Icons.health_and_safety_outlined),
-                  selectedIcon: Icon(Icons.health_and_safety),
-                  label: Text('Diagnostics'),
-                ),
-                NavigationRailDestination(
-                  icon: Icon(Icons.settings_outlined),
-                  selectedIcon: Icon(Icons.settings),
-                  label: Text('Settings'),
-                ),
-              ],
-            ),
-            const VerticalDivider(
-              width: 1,
-              thickness: 1,
-              color: Color(0xFFE5E7EB),
-            ),
-            Expanded(
-              child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 220),
-                child: pages[selectedIndex],
-              ),
-            ),
-          ],
+        child: IndexedStack(
+          index: index,
+          children: pages,
         ),
+      ),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: index,
+        onDestinationSelected: (value) {
+          setState(() => index = value);
+        },
+        height: 68,
+        backgroundColor: Colors.white,
+        indicatorColor: const Color(0xFFE8F0FF),
+        destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.dashboard_outlined),
+            selectedIcon: Icon(Icons.dashboard),
+            label: 'Dashboard',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.flight_outlined),
+            selectedIcon: Icon(Icons.flight),
+            label: 'Flight',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.camera_alt_outlined),
+            selectedIcon: Icon(Icons.camera_alt),
+            label: 'Camera',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.health_and_safety_outlined),
+            selectedIcon: Icon(Icons.health_and_safety),
+            label: 'Diagnostics',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.settings_outlined),
+            selectedIcon: Icon(Icons.settings),
+            label: 'Settings',
+          ),
+        ],
       ),
     );
   }
 }
 
 // ============================================================
-// Shared widgets
+// COMMON
 // ============================================================
 
-class PageContainer extends StatelessWidget {
+class Page extends StatelessWidget {
   final String title;
   final String subtitle;
   final Widget child;
 
-  const PageContainer({
+  const Page({
     super.key,
     required this.title,
     required this.subtitle,
@@ -243,7 +177,7 @@ class PageContainer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(28, 24, 28, 36),
+      padding: const EdgeInsets.fromLTRB(18, 18, 18, 24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -255,28 +189,32 @@ class PageContainer extends StatelessWidget {
                   children: [
                     Text(
                       title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        fontSize: 28,
+                        fontSize: 25,
                         fontWeight: FontWeight.w800,
                         color: Color(0xFF111827),
-                        letterSpacing: -0.7,
                       ),
                     ),
-                    const SizedBox(height: 5),
+                    const SizedBox(height: 4),
                     Text(
                       subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        fontSize: 13,
+                        fontSize: 12,
                         color: Color(0xFF64748B),
                       ),
                     ),
                   ],
                 ),
               ),
-              const BrandMark(),
+              const SizedBox(width: 10),
+              const Logo(),
             ],
           ),
-          const SizedBox(height: 26),
+          const SizedBox(height: 22),
           child,
         ],
       ),
@@ -284,66 +222,51 @@ class PageContainer extends StatelessWidget {
   }
 }
 
-class BrandMark extends StatelessWidget {
-  const BrandMark({super.key});
+class Logo extends StatelessWidget {
+  const Logo({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Container(
-          width: 34,
-          height: 34,
-          decoration: BoxDecoration(
-            color: const Color(0xFF111827),
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: const Icon(
-            Icons.flight,
-            size: 18,
-            color: Colors.white,
-          ),
-        ),
-        const SizedBox(width: 10),
-        const Text(
-          'FAITHCONTROL',
-          style: TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w800,
-            letterSpacing: 1.2,
-            color: Color(0xFF111827),
-          ),
-        ),
-      ],
+    return Container(
+      width: 38,
+      height: 38,
+      decoration: BoxDecoration(
+        color: const Color(0xFF111827),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: const Icon(
+        Icons.flight,
+        color: Colors.white,
+        size: 19,
+      ),
     );
   }
 }
 
-class LuxuryCard extends StatelessWidget {
+class CardBox extends StatelessWidget {
   final Widget child;
-  final EdgeInsetsGeometry padding;
 
-  const LuxuryCard({
+  const CardBox({
     super.key,
     required this.child,
-    this.padding = const EdgeInsets.all(20),
   });
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: padding,
+      width: double.infinity,
+      padding: const EdgeInsets.all(17),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: const Color(0xFFE7EAF0),
+          color: const Color(0xFFE5E7EB),
         ),
         boxShadow: const [
           BoxShadow(
-            color: Color(0x0A000000),
-            blurRadius: 18,
-            offset: Offset(0, 6),
+            color: Color(0x08000000),
+            blurRadius: 16,
+            offset: Offset(0, 5),
           ),
         ],
       ),
@@ -352,32 +275,11 @@ class LuxuryCard extends StatelessWidget {
   }
 }
 
-class StatusDot extends StatelessWidget {
-  final Color color;
-
-  const StatusDot({
-    super.key,
-    required this.color,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 9,
-      height: 9,
-      decoration: BoxDecoration(
-        color: color,
-        shape: BoxShape.circle,
-      ),
-    );
-  }
-}
-
-class StatusPill extends StatelessWidget {
+class StateBadge extends StatelessWidget {
   final String text;
   final Color color;
 
-  const StatusPill({
+  const StateBadge({
     super.key,
     required this.text,
     required this.color,
@@ -387,8 +289,8 @@ class StatusPill extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(
-        horizontal: 11,
-        vertical: 7,
+        horizontal: 10,
+        vertical: 6,
       ),
       decoration: BoxDecoration(
         color: color.withOpacity(.09),
@@ -397,13 +299,20 @@ class StatusPill extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          StatusDot(color: color),
+          Container(
+            width: 7,
+            height: 7,
+            decoration: BoxDecoration(
+              color: color,
+              shape: BoxShape.circle,
+            ),
+          ),
           const SizedBox(width: 7),
           Text(
             text,
             style: TextStyle(
               color: color,
-              fontSize: 11,
+              fontSize: 10,
               fontWeight: FontWeight.w700,
             ),
           ),
@@ -413,72 +322,73 @@ class StatusPill extends StatelessWidget {
   }
 }
 
-class MetricCard extends StatelessWidget {
-  final String label;
+class Metric extends StatelessWidget {
+  final IconData icon;
+  final String title;
   final String value;
   final String unit;
-  final IconData icon;
 
-  const MetricCard({
+  const Metric({
     super.key,
-    required this.label,
+    required this.icon,
+    required this.title,
     required this.value,
     required this.unit,
-    required this.icon,
   });
 
   @override
   Widget build(BuildContext context) {
-    return LuxuryCard(
+    return CardBox(
       child: Row(
         children: [
           Container(
-            width: 42,
-            height: 42,
+            width: 40,
+            height: 40,
             decoration: BoxDecoration(
               color: const Color(0xFFF1F5F9),
-              borderRadius: BorderRadius.circular(13),
+              borderRadius: BorderRadius.circular(12),
             ),
             child: Icon(
               icon,
-              size: 20,
+              size: 19,
               color: const Color(0xFF334155),
             ),
           ),
-          const SizedBox(width: 14),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  label,
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    color: Color(0xFF64748B),
                     fontSize: 11,
-                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF64748B),
                   ),
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 3),
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     Text(
                       value,
                       style: const TextStyle(
-                        color: Color(0xFF111827),
-                        fontSize: 22,
+                        fontSize: 20,
                         fontWeight: FontWeight.w800,
+                        color: Color(0xFF111827),
                       ),
                     ),
                     if (unit.isNotEmpty) ...[
-                      const SizedBox(width: 4),
+                      const SizedBox(width: 3),
                       Padding(
-                        padding: const EdgeInsets.only(bottom: 3),
+                        padding: const EdgeInsets.only(bottom: 2),
                         child: Text(
                           unit,
                           style: const TextStyle(
+                            fontSize: 10,
                             color: Color(0xFF64748B),
-                            fontSize: 11,
                           ),
                         ),
                       ),
@@ -495,99 +405,87 @@ class MetricCard extends StatelessWidget {
 }
 
 // ============================================================
-// Dashboard
+// DASHBOARD
 // ============================================================
 
 class DashboardPage extends StatelessWidget {
   final bool usbConnected;
-  final bool usbScanning;
-  final List<Map<String, dynamic>> usbDevices;
   final VoidCallback onScan;
-  final VoidCallback onOpenDiagnostics;
-  final VoidCallback onOpenCamera;
 
   const DashboardPage({
     super.key,
     required this.usbConnected,
-    required this.usbScanning,
-    required this.usbDevices,
     required this.onScan,
-    required this.onOpenDiagnostics,
-    required this.onOpenCamera,
   });
 
   @override
   Widget build(BuildContext context) {
-    return PageContainer(
+    return Page(
       title: 'Dashboard',
-      subtitle: 'Faith 2 Pro control and system overview',
+      subtitle: 'Faith 2 Pro system overview',
       child: Column(
         children: [
-          LuxuryCard(
+          CardBox(
             padding: EdgeInsets.zero,
             child: Column(
               children: [
                 Container(
-                  height: 310,
+                  height: 215,
                   width: double.infinity,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF1F5F9),
-                    borderRadius: BorderRadius.circular(20),
+                  decoration: const BoxDecoration(
+                    color: Color(0xFFF1F5F9),
+                    borderRadius: BorderRadius.all(
+                      Radius.circular(18),
+                    ),
                   ),
                   child: const Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Icon(
                         Icons.videocam_outlined,
-                        size: 42,
+                        size: 40,
                         color: Color(0xFF94A3B8),
                       ),
-                      SizedBox(height: 12),
+                      SizedBox(height: 10),
                       Text(
                         'LIVE VIEW',
                         style: TextStyle(
-                          color: Color(0xFF475569),
-                          fontSize: 13,
+                          fontSize: 12,
                           fontWeight: FontWeight.w800,
-                          letterSpacing: 1.1,
+                          color: Color(0xFF475569),
+                          letterSpacing: 1,
                         ),
                       ),
-                      SizedBox(height: 6),
+                      SizedBox(height: 5),
                       Text(
                         'Waiting for camera stream',
                         style: TextStyle(
+                          fontSize: 11,
                           color: Color(0xFF94A3B8),
-                          fontSize: 12,
                         ),
                       ),
                     ],
                   ),
                 ),
                 Padding(
-                  padding: const EdgeInsets.all(18),
+                  padding: const EdgeInsets.all(14),
                   child: Row(
                     children: [
-                      StatusPill(
-                        text: usbConnected
-                            ? 'USB Connected'
-                            : 'USB Not Connected',
-                        color: usbConnected
-                            ? const Color(0xFF16A34A)
-                            : const Color(0xFFF59E0B),
+                      Expanded(
+                        child: StateBadge(
+                          text: usbConnected
+                              ? 'USB Connected'
+                              : 'USB Not Connected',
+                          color: usbConnected
+                              ? const Color(0xFF16A34A)
+                              : const Color(0xFFF59E0B),
+                        ),
                       ),
-                      const Spacer(),
-                      OutlinedButton.icon(
+                      const SizedBox(width: 8),
+                      IconButton(
                         onPressed: onScan,
-                        icon: usbScanning
-                            ? const SizedBox(
-                                width: 14,
-                                height: 14,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                ),
-                              )
-                            : const Icon(Icons.refresh, size: 17),
-                        label: const Text('Scan'),
+                        tooltip: 'Scan USB',
+                        icon: const Icon(Icons.refresh),
                       ),
                     ],
                   ),
@@ -595,147 +493,86 @@ class DashboardPage extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(height: 18),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final wide = constraints.maxWidth > 900;
+          const SizedBox(height: 14),
 
-              final cards = [
-                const MetricCard(
-                  label: 'Aircraft Battery',
-                  value: '—',
-                  unit: '%',
-                  icon: Icons.battery_5_bar,
-                ),
-                const MetricCard(
-                  label: 'GPS',
-                  value: '—',
-                  unit: 'satellites',
-                  icon: Icons.gps_fixed,
-                ),
-                const MetricCard(
-                  label: 'Altitude',
-                  value: '—',
-                  unit: 'm',
-                  icon: Icons.height,
-                ),
-                const MetricCard(
-                  label: 'Distance',
-                  value: '—',
-                  unit: 'm',
-                  icon: Icons.social_distance,
-                ),
-              ];
+          // One column on mobile.
+          const Metric(
+            icon: Icons.battery_5_bar,
+            title: 'Aircraft Battery',
+            value: '—',
+            unit: '%',
+          ),
+          const SizedBox(height: 10),
+          const Metric(
+            icon: Icons.gps_fixed,
+            title: 'GPS',
+            value: '—',
+            unit: 'satellites',
+          ),
+          const SizedBox(height: 10),
+          const Metric(
+            icon: Icons.height,
+            title: 'Altitude',
+            value: '—',
+            unit: 'm',
+          ),
+          const SizedBox(height: 10),
+          const Metric(
+            icon: Icons.social_distance,
+            title: 'Distance',
+            value: '—',
+            unit: 'm',
+          ),
 
-              return GridView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: cards.length,
-                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: wide ? 4 : 2,
-                  crossAxisSpacing: 14,
-                  mainAxisSpacing: 14,
-                  childAspectRatio: wide ? 1.65 : 1.45,
+          const SizedBox(height: 14),
+
+          const CardBox(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                CardTitle(
+                  icon: Icons.threed_rotation,
+                  title: 'Gimbal',
                 ),
-                itemBuilder: (_, index) => cards[index],
-              );
-            },
+                SizedBox(height: 15),
+                StateBadge(
+                  text: 'Not Available',
+                  color: Color(0xFF64748B),
+                ),
+                SizedBox(height: 15),
+                Info('Roll', '—'),
+                Info('Pitch', '—'),
+                Info('Yaw', '—'),
+              ],
+            ),
           ),
-          const SizedBox(height: 18),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: LuxuryCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const SectionHeader(
-                        title: 'Gimbal',
-                        subtitle: 'Stabilization status',
-                        icon: Icons.threed_rotation,
-                      ),
-                      const SizedBox(height: 18),
-                      const StatusPill(
-                        text: 'Not Available',
-                        color: Color(0xFF64748B),
-                      ),
-                      const SizedBox(height: 16),
-                      const InfoRow(
-                        label: 'Roll',
-                        value: '—',
-                      ),
-                      const InfoRow(
-                        label: 'Pitch',
-                        value: '—',
-                      ),
-                      const InfoRow(
-                        label: 'Yaw',
-                        value: '—',
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(width: 18),
-              Expanded(
-                child: LuxuryCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const SectionHeader(
-                        title: 'System Health',
-                        subtitle: 'Pre-flight overview',
-                        icon: Icons.health_and_safety_outlined,
-                      ),
-                      const SizedBox(height: 18),
-                      const StatusPill(
-                        text: 'Waiting for aircraft',
-                        color: Color(0xFF64748B),
-                      ),
-                      const SizedBox(height: 18),
-                      LinearProgressIndicator(
-                        value: 0,
-                        minHeight: 6,
-                        borderRadius: BorderRadius.circular(20),
-                        backgroundColor: const Color(0xFFE2E8F0),
-                      ),
-                      const SizedBox(height: 12),
-                      const Text(
-                        'System health will be evaluated when aircraft telemetry becomes available.',
-                        style: TextStyle(
-                          color: Color(0xFF64748B),
-                          fontSize: 12,
-                          height: 1.5,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 18),
-          Row(
-            children: [
-              Expanded(
-                child: ActionCard(
-                  icon: Icons.videocam_outlined,
-                  title: 'Camera',
-                  subtitle: 'Live view and camera controls',
-                  onTap: onOpenCamera,
-                ),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: ActionCard(
+
+          const SizedBox(height: 14),
+
+          const CardBox(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                CardTitle(
                   icon: Icons.health_and_safety_outlined,
-                  title: 'Diagnostics',
-                  subtitle: 'Aircraft, sensors and gimbal',
-                  onTap: onOpenDiagnostics,
+                  title: 'System Health',
                 ),
-              ),
-            ],
+                SizedBox(height: 15),
+                StateBadge(
+                  text: 'Waiting for aircraft',
+                  color: Color(0xFF64748B),
+                ),
+                SizedBox(height: 14),
+                Text(
+                  'Health data will appear when aircraft telemetry becomes available.',
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: Color(0xFF64748B),
+                    height: 1.5,
+                  ),
+                ),
+              ],
+            ),
           ),
         ],
       ),
@@ -744,7 +581,7 @@ class DashboardPage extends StatelessWidget {
 }
 
 // ============================================================
-// Flight
+// FLIGHT
 // ============================================================
 
 class FlightPage extends StatelessWidget {
@@ -752,83 +589,68 @@ class FlightPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const PageContainer(
+    return const Page(
       title: 'Flight',
-      subtitle: 'Flight telemetry and controls',
+      subtitle: 'Telemetry and flight control',
       child: Column(
         children: [
-          LuxuryCard(
+          CardBox(
             child: Column(
               children: [
-                StatusPill(
+                StateBadge(
                   text: 'Flight Controls Locked',
                   color: Color(0xFFF59E0B),
                 ),
-                SizedBox(height: 18),
+                SizedBox(height: 15),
                 Text(
                   'Aircraft connection required',
+                  textAlign: TextAlign.center,
                   style: TextStyle(
-                    fontSize: 18,
+                    fontSize: 17,
                     fontWeight: FontWeight.w800,
                     color: Color(0xFF111827),
                   ),
                 ),
-                SizedBox(height: 7),
+                SizedBox(height: 6),
                 Text(
-                  'Flight commands will remain disabled until the aircraft protocol is verified.',
+                  'Flight commands remain disabled until the aircraft protocol is verified.',
                   textAlign: TextAlign.center,
                   style: TextStyle(
+                    fontSize: 11,
                     color: Color(0xFF64748B),
-                    fontSize: 13,
                     height: 1.5,
                   ),
                 ),
               ],
             ),
           ),
-          SizedBox(height: 18),
-          Row(
-            children: [
-              Expanded(
-                child: MetricCard(
-                  label: 'Altitude',
-                  value: '—',
-                  unit: 'm',
-                  icon: Icons.height,
-                ),
-              ),
-              SizedBox(width: 14),
-              Expanded(
-                child: MetricCard(
-                  label: 'Speed',
-                  value: '—',
-                  unit: 'm/s',
-                  icon: Icons.speed,
-                ),
-              ),
-            ],
-          ),
           SizedBox(height: 14),
-          Row(
-            children: [
-              Expanded(
-                child: MetricCard(
-                  label: 'Distance',
-                  value: '—',
-                  unit: 'm',
-                  icon: Icons.social_distance,
-                ),
-              ),
-              SizedBox(width: 14),
-              Expanded(
-                child: MetricCard(
-                  label: 'Home Point',
-                  value: '—',
-                  unit: '',
-                  icon: Icons.home_outlined,
-                ),
-              ),
-            ],
+          Metric(
+            icon: Icons.height,
+            title: 'Altitude',
+            value: '—',
+            unit: 'm',
+          ),
+          SizedBox(height: 10),
+          Metric(
+            icon: Icons.speed,
+            title: 'Speed',
+            value: '—',
+            unit: 'm/s',
+          ),
+          SizedBox(height: 10),
+          Metric(
+            icon: Icons.social_distance,
+            title: 'Distance',
+            value: '—',
+            unit: 'm',
+          ),
+          SizedBox(height: 10),
+          Metric(
+            icon: Icons.home_outlined,
+            title: 'Home Point',
+            value: '—',
+            unit: '',
           ),
         ],
       ),
@@ -837,7 +659,7 @@ class FlightPage extends StatelessWidget {
 }
 
 // ============================================================
-// Camera
+// CAMERA
 // ============================================================
 
 class CameraPage extends StatelessWidget {
@@ -845,43 +667,43 @@ class CameraPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return PageContainer(
+    return Page(
       title: 'Camera',
-      subtitle: 'Live view, recording and gimbal control',
+      subtitle: 'Live view and recording',
       child: Column(
         children: [
-          LuxuryCard(
+          CardBox(
             padding: EdgeInsets.zero,
             child: Container(
-              height: 380,
-              width: double.infinity,
-              decoration: BoxDecoration(
-                color: const Color(0xFFF1F5F9),
-                borderRadius: BorderRadius.circular(20),
+              height: 230,
+              decoration: const BoxDecoration(
+                color: Color(0xFFF1F5F9),
+                borderRadius: BorderRadius.all(
+                  Radius.circular(18),
+                ),
               ),
               child: const Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Icon(
                     Icons.camera_outlined,
-                    size: 46,
+                    size: 42,
                     color: Color(0xFF94A3B8),
                   ),
-                  SizedBox(height: 14),
+                  SizedBox(height: 10),
                   Text(
                     'LIVE VIEW',
                     style: TextStyle(
-                      fontSize: 13,
+                      fontSize: 12,
                       fontWeight: FontWeight.w800,
-                      letterSpacing: 1,
                       color: Color(0xFF475569),
                     ),
                   ),
-                  SizedBox(height: 6),
+                  SizedBox(height: 5),
                   Text(
                     'Camera stream not connected',
                     style: TextStyle(
-                      fontSize: 12,
+                      fontSize: 11,
                       color: Color(0xFF94A3B8),
                     ),
                   ),
@@ -889,77 +711,52 @@ class CameraPage extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(height: 18),
-          Row(
-            children: [
-              Expanded(
-                child: LuxuryCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const SectionHeader(
-                        title: 'Gimbal',
-                        subtitle: '3-axis stabilization',
-                        icon: Icons.threed_rotation,
-                      ),
-                      const SizedBox(height: 18),
-                      const InfoRow(
-                        label: 'Roll',
-                        value: '—',
-                      ),
-                      const InfoRow(
-                        label: 'Pitch',
-                        value: '—',
-                      ),
-                      const InfoRow(
-                        label: 'Yaw',
-                        value: '—',
-                      ),
-                      const SizedBox(height: 10),
-                      OutlinedButton(
-                        onPressed: null,
-                        child: const Text('Calibration'),
-                      ),
-                    ],
+          const SizedBox(height: 14),
+          const CardBox(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                CardTitle(
+                  icon: Icons.threed_rotation,
+                  title: 'Gimbal',
+                ),
+                SizedBox(height: 15),
+                Info('Roll', '—'),
+                Info('Pitch', '—'),
+                Info('Yaw', '—'),
+                SizedBox(height: 8),
+                StateBadge(
+                  text: 'Calibration Unavailable',
+                  color: Color(0xFF64748B),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+          const CardBox(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                CardTitle(
+                  icon: Icons.mic_none,
+                  title: 'Phone Audio',
+                ),
+                SizedBox(height: 15),
+                StateBadge(
+                  text: 'Not Recording',
+                  color: Color(0xFF64748B),
+                ),
+                SizedBox(height: 12),
+                Text(
+                  'Phone microphone recording will be available in the recording module.',
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: Color(0xFF64748B),
+                    height: 1.5,
                   ),
                 ),
-              ),
-              const SizedBox(width: 18),
-              Expanded(
-                child: LuxuryCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const SectionHeader(
-                        title: 'Phone Audio',
-                        subtitle: 'Microphone recording',
-                        icon: Icons.mic_none,
-                      ),
-                      const SizedBox(height: 18),
-                      const StatusPill(
-                        text: 'Not Recording',
-                        color: Color(0xFF64748B),
-                      ),
-                      const SizedBox(height: 18),
-                      const Text(
-                        'Phone microphone recording will be available when the recording module is connected.',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: Color(0xFF64748B),
-                          height: 1.5,
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-                      FilledButton.icon(
-                        onPressed: null,
-                        icon: const Icon(Icons.mic),
-                        label: const Text('Start Recording'),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
         ],
       ),
@@ -968,52 +765,51 @@ class CameraPage extends StatelessWidget {
 }
 
 // ============================================================
-// Diagnostics
+// DIAGNOSTICS
 // ============================================================
 
 class DiagnosticsPage extends StatelessWidget {
-  final bool usbConnected;
-  final bool usbScanning;
   final List<Map<String, dynamic>> usbDevices;
+  final bool scanning;
   final VoidCallback onScan;
 
   const DiagnosticsPage({
     super.key,
-    required this.usbConnected,
-    required this.usbScanning,
     required this.usbDevices,
+    required this.scanning,
     required this.onScan,
   });
 
   @override
   Widget build(BuildContext context) {
-    return PageContainer(
+    return Page(
       title: 'Diagnostics',
-      subtitle: 'Aircraft health and communication diagnostics',
+      subtitle: 'System health and communication',
       child: Column(
         children: [
-          LuxuryCard(
+          CardBox(
             child: Row(
               children: [
                 Container(
-                  width: 48,
-                  height: 48,
+                  width: 42,
+                  height: 42,
                   decoration: BoxDecoration(
-                    color: usbConnected
+                    color: usbDevices.isNotEmpty
                         ? const Color(0xFFDCFCE7)
                         : const Color(0xFFFEF3C7),
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(12),
                   ),
                   child: Icon(
-                    usbConnected
-                        ? Icons.usb_rounded
-                        : Icons.usb_off_rounded,
-                    color: usbConnected
+                    usbDevices.isNotEmpty
+                        ? Icons.usb
+                        : Icons.usb_off,
+                    color: usbDevices.isNotEmpty
                         ? const Color(0xFF16A34A)
                         : const Color(0xFFD97706),
+                    size: 20,
                   ),
                 ),
-                const SizedBox(width: 15),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -1021,193 +817,95 @@ class DiagnosticsPage extends StatelessWidget {
                       const Text(
                         'USB Communication',
                         style: TextStyle(
-                          fontSize: 15,
+                          fontSize: 13,
                           fontWeight: FontWeight.w800,
                           color: Color(0xFF111827),
                         ),
                       ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: 3),
                       Text(
-                        usbConnected
-                            ? '${usbDevices.length} device(s) detected'
-                            : 'No USB device detected',
+                        usbDevices.isEmpty
+                            ? 'No device detected'
+                            : '${usbDevices.length} device detected',
                         style: const TextStyle(
-                          fontSize: 12,
+                          fontSize: 10,
                           color: Color(0xFF64748B),
                         ),
                       ),
                     ],
                   ),
                 ),
-                OutlinedButton.icon(
-                  onPressed: usbScanning ? null : onScan,
-                  icon: usbScanning
+                IconButton(
+                  onPressed: scanning ? null : onScan,
+                  icon: scanning
                       ? const SizedBox(
-                          width: 14,
-                          height: 14,
+                          width: 16,
+                          height: 16,
                           child: CircularProgressIndicator(
                             strokeWidth: 2,
                           ),
                         )
-                      : const Icon(Icons.refresh, size: 17),
-                  label: const Text('Scan'),
+                      : const Icon(Icons.refresh),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 18),
-          DiagnosticSection(
+
+          const SizedBox(height: 14),
+
+          const DiagnosticGroup(
             title: 'Aircraft',
             icon: Icons.flight_outlined,
-            items: const [
-              DiagnosticItem(
-                title: 'Flight Controller',
-                subtitle: 'Aircraft controller status',
-              ),
-              DiagnosticItem(
-                title: 'Motors & ESC',
-                subtitle: 'Motor and electronic speed controller health',
-              ),
-              DiagnosticItem(
-                title: 'Battery',
-                subtitle: 'Voltage, percentage and battery status',
-              ),
+            items: [
+              'Flight Controller',
+              'Motors & ESC',
+              'Battery',
             ],
           ),
-          const SizedBox(height: 14),
-          DiagnosticSection(
+
+          const SizedBox(height: 12),
+
+          const DiagnosticGroup(
             title: 'Sensors',
             icon: Icons.sensors_outlined,
-            items: const [
-              DiagnosticItem(
-                title: 'IMU',
-                subtitle: 'Gyroscope and accelerometer',
-              ),
-              DiagnosticItem(
-                title: 'Compass',
-                subtitle: 'Magnetometer and heading',
-              ),
-              DiagnosticItem(
-                title: 'GPS / GLONASS',
-                subtitle: 'Satellite positioning',
-              ),
-              DiagnosticItem(
-                title: 'Optical Flow',
-                subtitle: 'Ground movement detection',
-              ),
-              DiagnosticItem(
-                title: 'Ultrasonic',
-                subtitle: 'Low-altitude distance sensing',
-              ),
-              DiagnosticItem(
-                title: 'Obstacle Sensors',
-                subtitle: 'Obstacle detection module',
-              ),
+            items: [
+              'IMU',
+              'Compass',
+              'GPS / GLONASS',
+              'Optical Flow',
+              'Ultrasonic',
+              'Obstacle Sensors',
             ],
           ),
-          const SizedBox(height: 14),
-          DiagnosticSection(
+
+          const SizedBox(height: 12),
+
+          const DiagnosticGroup(
             title: 'Gimbal',
             icon: Icons.threed_rotation,
-            items: const [
-              DiagnosticItem(
-                title: 'Gimbal Motors',
-                subtitle: 'Roll, pitch and yaw motor status',
-              ),
-              DiagnosticItem(
-                title: 'Gimbal IMU',
-                subtitle: 'Gimbal motion sensor',
-              ),
-              DiagnosticItem(
-                title: 'Alignment',
-                subtitle: 'Horizon and center alignment',
-              ),
-              DiagnosticItem(
-                title: 'Calibration',
-                subtitle: 'Non-contact calibration workflow',
-              ),
+            items: [
+              'Gimbal Motors',
+              'Gimbal IMU',
+              'Alignment',
+              'Calibration',
             ],
           ),
-          const SizedBox(height: 14),
-          DiagnosticSection(
+
+          const SizedBox(height: 12),
+
+          const DiagnosticGroup(
             title: 'Camera',
             icon: Icons.camera_alt_outlined,
-            items: const [
-              DiagnosticItem(
-                title: 'Camera',
-                subtitle: 'Camera communication status',
-              ),
-              DiagnosticItem(
-                title: 'Live Stream',
-                subtitle: 'Video stream availability',
-              ),
-              DiagnosticItem(
-                title: 'SD Card',
-                subtitle: 'Storage and recording status',
-              ),
+            items: [
+              'Camera',
+              'Live Stream',
+              'SD Card',
             ],
           ),
-          if (usbDevices.isNotEmpty) ...[
-            const SizedBox(height: 18),
-            LuxuryCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const SectionHeader(
-                    title: 'Detected USB Devices',
-                    subtitle: 'Raw Android USB information',
-                    icon: Icons.usb,
-                  ),
-                  const SizedBox(height: 14),
-                  ...List.generate(
-                    usbDevices.length,
-                    (index) {
-                      final device = usbDevices[index];
 
-                      return Container(
-                        margin: const EdgeInsets.only(bottom: 10),
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFF8FAFC),
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              device['productName']?.toString() ??
-                                  'USB Device',
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w800,
-                                color: Color(0xFF111827),
-                              ),
-                            ),
-                            const SizedBox(height: 7),
-                            Text(
-                              'VID: ${device['vendorId'] ?? '—'}   '
-                              'PID: ${device['productId'] ?? '—'}',
-                              style: const TextStyle(
-                                fontSize: 11,
-                                color: Color(0xFF64748B),
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              'Manufacturer: '
-                              '${device['manufacturerName'] ?? '—'}',
-                              style: const TextStyle(
-                                fontSize: 11,
-                                color: Color(0xFF64748B),
-                              ),
-                            ),
-                          ],
-                        ),
-                      );
-                    },
-                  ),
-                ],
-              ),
-            ),
+          if (usbDevices.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            UsbList(devices: usbDevices),
           ],
         ],
       ),
@@ -1215,16 +913,12 @@ class DiagnosticsPage extends StatelessWidget {
   }
 }
 
-// ============================================================
-// Diagnostic components
-// ============================================================
-
-class DiagnosticSection extends StatelessWidget {
+class DiagnosticGroup extends StatelessWidget {
   final String title;
   final IconData icon;
-  final List<DiagnosticItem> items;
+  final List<String> items;
 
-  const DiagnosticSection({
+  const DiagnosticGroup({
     super.key,
     required this.title,
     required this.icon,
@@ -1233,80 +927,116 @@ class DiagnosticSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return LuxuryCard(
+    return CardBox(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SectionHeader(
-            title: title,
-            subtitle: 'System diagnostic module',
+          CardTitle(
             icon: icon,
+            title: title,
           ),
-          const SizedBox(height: 15),
-          ...items,
+          const SizedBox(height: 12),
+          ...items.map(
+            (item) => Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 11,
+                ),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF8FAFC),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.circle,
+                      size: 7,
+                      color: Color(0xFF94A3B8),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        item,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: Color(0xFF334155),
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    const Text(
+                      '—',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Color(0xFF94A3B8),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
         ],
       ),
     );
   }
 }
 
-class DiagnosticItem extends StatelessWidget {
-  final String title;
-  final String subtitle;
+class UsbList extends StatelessWidget {
+  final List<Map<String, dynamic>> devices;
 
-  const DiagnosticItem({
+  const UsbList({
     super.key,
-    required this.title,
-    required this.subtitle,
+    required this.devices,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 9),
-      padding: const EdgeInsets.symmetric(
-        horizontal: 14,
-        vertical: 13,
-      ),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF8FAFC),
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Row(
+    return CardBox(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const StatusDot(
-            color: Color(0xFF94A3B8),
+          const CardTitle(
+            icon: Icons.usb,
+            title: 'Detected USB',
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: Color(0xFF1E293B),
+          const SizedBox(height: 12),
+          ...devices.map(
+            (device) => Container(
+              margin: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF8FAFC),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    device['productName']?.toString() ??
+                        'USB Device',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFF111827),
+                    ),
                   ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  subtitle,
-                  style: const TextStyle(
-                    fontSize: 11,
-                    color: Color(0xFF64748B),
+                  const SizedBox(height: 5),
+                  Text(
+                    'VID ${device['vendorId'] ?? '—'}  •  '
+                    'PID ${device['productId'] ?? '—'}',
+                    style: const TextStyle(
+                      fontSize: 10,
+                      color: Color(0xFF64748B),
+                    ),
                   ),
-                ),
-              ],
-            ),
-          ),
-          const Text(
-            'Not Available',
-            style: TextStyle(
-              fontSize: 10,
-              fontWeight: FontWeight.w700,
-              color: Color(0xFF94A3B8),
+                ],
+              ),
             ),
           ),
         ],
@@ -1316,7 +1046,7 @@ class DiagnosticItem extends StatelessWidget {
 }
 
 // ============================================================
-// Settings
+// SETTINGS
 // ============================================================
 
 class SettingsPage extends StatelessWidget {
@@ -1324,12 +1054,12 @@ class SettingsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const PageContainer(
+    return const Page(
       title: 'Settings',
       subtitle: 'FaithControl configuration',
       child: Column(
         children: [
-          SettingsSection(
+          SettingsGroup(
             title: 'Flight',
             icon: Icons.flight_outlined,
             items: [
@@ -1338,19 +1068,27 @@ class SettingsPage extends StatelessWidget {
               'Units',
             ],
           ),
-          SizedBox(height: 14),
-          SettingsSection(
-            title: 'Camera & Gimbal',
+          SizedBox(height: 12),
+          SettingsGroup(
+            title: 'Camera',
             icon: Icons.camera_alt_outlined,
             items: [
               'Camera Settings',
-              'Gimbal Settings',
               'Recording',
               'Phone Audio',
             ],
           ),
-          SizedBox(height: 14),
-          SettingsSection(
+          SizedBox(height: 12),
+          SettingsGroup(
+            title: 'Gimbal',
+            icon: Icons.threed_rotation,
+            items: [
+              'Gimbal Settings',
+              'Calibration',
+            ],
+          ),
+          SizedBox(height: 12),
+          SettingsGroup(
             title: 'Safety',
             icon: Icons.shield_outlined,
             items: [
@@ -1359,8 +1097,8 @@ class SettingsPage extends StatelessWidget {
               'Emergency Settings',
             ],
           ),
-          SizedBox(height: 14),
-          SettingsSection(
+          SizedBox(height: 12),
+          SettingsGroup(
             title: 'About',
             icon: Icons.info_outline,
             items: [
@@ -1375,12 +1113,12 @@ class SettingsPage extends StatelessWidget {
   }
 }
 
-class SettingsSection extends StatelessWidget {
+class SettingsGroup extends StatelessWidget {
   final String title;
   final IconData icon;
   final List<String> items;
 
-  const SettingsSection({
+  const SettingsGroup({
     super.key,
     required this.title,
     required this.icon,
@@ -1389,28 +1127,36 @@ class SettingsSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return LuxuryCard(
+    return CardBox(
       child: Column(
         children: [
           Row(
             children: [
-              Icon(
-                icon,
-                size: 21,
-                color: const Color(0xFF334155),
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF1F5F9),
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                child: Icon(
+                  icon,
+                  size: 18,
+                  color: const Color(0xFF334155),
+                ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 11),
               Text(
                 title,
                 style: const TextStyle(
-                  fontSize: 15,
+                  fontSize: 14,
                   fontWeight: FontWeight.w800,
                   color: Color(0xFF111827),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 7),
           ...items.map(
             (item) => ListTile(
               contentPadding: EdgeInsets.zero,
@@ -1418,7 +1164,7 @@ class SettingsSection extends StatelessWidget {
               title: Text(
                 item,
                 style: const TextStyle(
-                  fontSize: 13,
+                  fontSize: 12,
                   color: Color(0xFF334155),
                 ),
               ),
@@ -1437,19 +1183,17 @@ class SettingsSection extends StatelessWidget {
 }
 
 // ============================================================
-// Small UI components
+// SMALL COMPONENTS
 // ============================================================
 
-class SectionHeader extends StatelessWidget {
-  final String title;
-  final String subtitle;
+class CardTitle extends StatelessWidget {
   final IconData icon;
+  final String title;
 
-  const SectionHeader({
+  const CardTitle({
     super.key,
-    required this.title,
-    required this.subtitle,
     required this.icon,
+    required this.title,
   });
 
   @override
@@ -1457,40 +1201,29 @@ class SectionHeader extends StatelessWidget {
     return Row(
       children: [
         Container(
-          width: 40,
-          height: 40,
+          width: 36,
+          height: 36,
           decoration: BoxDecoration(
             color: const Color(0xFFF1F5F9),
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(10),
           ),
           child: Icon(
             icon,
-            size: 19,
+            size: 18,
             color: const Color(0xFF334155),
           ),
         ),
-        const SizedBox(width: 12),
+        const SizedBox(width: 10),
         Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w800,
-                  color: Color(0xFF111827),
-                ),
-              ),
-              const SizedBox(height: 3),
-              Text(
-                subtitle,
-                style: const TextStyle(
-                  fontSize: 11,
-                  color: Color(0xFF64748B),
-                ),
-              ),
-            ],
+          child: Text(
+            title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w800,
+              color: Color(0xFF111827),
+            ),
           ),
         ),
       ],
@@ -1498,109 +1231,40 @@ class SectionHeader extends StatelessWidget {
   }
 }
 
-class InfoRow extends StatelessWidget {
-  final String label;
+class Info extends StatelessWidget {
+  final String title;
   final String value;
 
-  const InfoRow({
+  const Info(
+    this.title,
+    this.value, {
     super.key,
-    required this.label,
-    required this.value,
   });
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 11),
+      padding: const EdgeInsets.only(bottom: 10),
       child: Row(
         children: [
-          Text(
-            label,
-            style: const TextStyle(
-              color: Color(0xFF64748B),
-              fontSize: 12,
+          Expanded(
+            child: Text(
+              title,
+              style: const TextStyle(
+                fontSize: 11,
+                color: Color(0xFF64748B),
+              ),
             ),
           ),
-          const Spacer(),
           Text(
             value,
             style: const TextStyle(
-              color: Color(0xFF111827),
-              fontSize: 12,
+              fontSize: 11,
               fontWeight: FontWeight.w700,
+              color: Color(0xFF111827),
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class ActionCard extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final VoidCallback onTap;
-
-  const ActionCard({
-    super.key,
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(20),
-      child: LuxuryCard(
-        child: Row(
-          children: [
-            Container(
-              width: 46,
-              height: 46,
-              decoration: BoxDecoration(
-                color: const Color(0xFFEFF6FF),
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Icon(
-                icon,
-                color: const Color(0xFF2563EB),
-              ),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w800,
-                      color: Color(0xFF111827),
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    subtitle,
-                    style: const TextStyle(
-                      fontSize: 11,
-                      color: Color(0xFF64748B),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const Icon(
-              Icons.arrow_forward_ios,
-              size: 14,
-              color: Color(0xFF94A3B8),
-            ),
-          ],
-        ),
       ),
     );
   }
