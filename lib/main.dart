@@ -1820,7 +1820,7 @@ class PreFlightPage extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 CardTitle(
-                  icon: Icons.flight_check_rounded,
+                  icon: Icons.check_circle_outline_rounded,
                   title: 'Flight Readiness',
                 ),
                 const SizedBox(height: 14),
