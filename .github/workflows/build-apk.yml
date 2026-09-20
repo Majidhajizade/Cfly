@@ -25,8 +25,13 @@ jobs:
       - name: Check Flutter
         run: flutter --version
 
-      - name: Create Flutter project
-        run: flutter create --project-name cfly --platforms=android .
+      - name: Create Flutter project if needed
+        run: |
+          if [ ! -f pubspec.yaml ]; then
+            flutter create --project-name cfly --platforms=android --org com.example .
+          else
+            echo "Flutter project already exists - preserving Android native files"
+          fi
 
       - name: Get dependencies
         run: flutter pub get

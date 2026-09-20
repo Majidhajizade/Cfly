@@ -1,4 +1,6 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 void main() {
   runApp(const FaithControlApp());
@@ -19,7 +21,6 @@ class FaithControlApp extends StatelessWidget {
           seedColor: const Color(0xFF00C8FF),
           brightness: Brightness.dark,
         ),
-        fontFamily: 'sans',
         useMaterial3: true,
       ),
       home: const FaithControlHome(),
@@ -27,25 +28,98 @@ class FaithControlApp extends StatelessWidget {
   }
 }
 
-class FaithControlHome extends StatelessWidget {
+class NativeUsb {
+  static const MethodChannel _channel =
+      MethodChannel('faithcontrol/usb');
+
+  static Future<List<Map<String, dynamic>>> devices() async {
+    final result = await _channel.invokeMethod('getUsbDevices');
+
+    if (result == null) return [];
+
+    final list = jsonDecode(result.toString()) as List;
+
+    return list
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
+  }
+
+  static Future<String> requestPermission(int index) async {
+    final result = await _channel.invokeMethod(
+      'requestUsbPermission',
+      {'index': index},
+    );
+
+    return result?.toString() ?? 'unknown';
+  }
+}
+
+class FaithControlHome extends StatefulWidget {
   const FaithControlHome({super.key});
 
   @override
+  State<FaithControlHome> createState() => _FaithControlHomeState();
+}
+
+class _FaithControlHomeState extends State<FaithControlHome> {
+  bool scanning = false;
+  List<Map<String, dynamic>> usbDevices = [];
+
+  Future<void> scanUsb() async {
+    setState(() => scanning = true);
+
+    try {
+      final devices = await NativeUsb.devices();
+
+      if (!mounted) return;
+
+      setState(() {
+        usbDevices = devices;
+        scanning = false;
+      });
+
+      if (devices.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('هیچ دستگاه USB شناسایی نشد'),
+          ),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              '${devices.length} دستگاه USB شناسایی شد',
+            ),
+          ),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() => scanning = false);
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('خطای USB: $e'),
+        ),
+      );
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final connected = usbDevices.isNotEmpty;
+
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
         appBar: AppBar(
-          backgroundColor: const Color(0xFF090D12),
-          elevation: 0,
-          titleSpacing: 20,
           title: const Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
                 'FaithControl',
                 style: TextStyle(
-                  fontSize: 21,
                   fontWeight: FontWeight.bold,
                 ),
               ),
@@ -60,24 +134,37 @@ class FaithControlHome extends StatelessWidget {
           ),
           actions: [
             IconButton(
-              onPressed: () {},
+              tooltip: 'تنظیمات',
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const SettingsPage(),
+                  ),
+                );
+              },
               icon: const Icon(Icons.settings_outlined),
             ),
           ],
         ),
         body: SafeArea(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 30),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+          child: RefreshIndicator(
+            onRefresh: scanUsb,
+            child: ListView(
+              padding: const EdgeInsets.all(16),
               children: [
-                const _ConnectionCard(),
-                const SizedBox(height: 16),
+                _ConnectionCard(
+                  connected: connected,
+                  scanning: scanning,
+                  onConnect: scanUsb,
+                ),
+
+                const SizedBox(height: 20),
 
                 const Text(
                   'وضعیت سیستم',
                   style: TextStyle(
-                    fontSize: 16,
+                    fontSize: 17,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
@@ -91,26 +178,30 @@ class FaithControlHome extends StatelessWidget {
                   crossAxisSpacing: 10,
                   mainAxisSpacing: 10,
                   childAspectRatio: 1.55,
-                  children: const [
+                  children: [
                     _StatusCard(
                       icon: Icons.flight,
                       title: 'پهپاد',
-                      value: 'قطع',
-                      color: Colors.redAccent,
+                      value: connected ? 'USB شناسایی شد' : 'قطع',
+                      color: connected
+                          ? Colors.greenAccent
+                          : Colors.redAccent,
                     ),
                     _StatusCard(
                       icon: Icons.settings_remote,
                       title: 'ریموت',
-                      value: 'قطع',
-                      color: Colors.orangeAccent,
+                      value: connected ? 'شناسایی شد' : 'قطع',
+                      color: connected
+                          ? Colors.greenAccent
+                          : Colors.orangeAccent,
                     ),
-                    _StatusCard(
+                    const _StatusCard(
                       icon: Icons.satellite_alt,
                       title: 'GPS',
                       value: '--',
                       color: Colors.blueAccent,
                     ),
-                    _StatusCard(
+                    const _StatusCard(
                       icon: Icons.battery_full,
                       title: 'باتری',
                       value: '--%',
@@ -124,7 +215,7 @@ class FaithControlHome extends StatelessWidget {
                 const Text(
                   'ابزارها',
                   style: TextStyle(
-                    fontSize: 16,
+                    fontSize: 17,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
@@ -134,12 +225,14 @@ class FaithControlHome extends StatelessWidget {
                 _ToolButton(
                   icon: Icons.build_outlined,
                   title: 'Diagnostics',
-                  subtitle: 'بررسی ارتباط و سخت‌افزار',
+                  subtitle: 'بررسی USB و وضعیت ارتباط',
                   onTap: () {
                     Navigator.push(
                       context,
                       MaterialPageRoute(
-                        builder: (_) => const DiagnosticsPage(),
+                        builder: (_) => DiagnosticsPage(
+                          devices: usbDevices,
+                        ),
                       ),
                     );
                   },
@@ -148,12 +241,14 @@ class FaithControlHome extends StatelessWidget {
                 _ToolButton(
                   icon: Icons.data_object,
                   title: 'Raw Data',
-                  subtitle: 'مشاهده داده‌های خام ارتباطی',
+                  subtitle: 'داده‌های خام ارتباطی',
                   onTap: () {
                     Navigator.push(
                       context,
                       MaterialPageRoute(
-                        builder: (_) => const RawDataPage(),
+                        builder: (_) => RawDataPage(
+                          devices: usbDevices,
+                        ),
                       ),
                     );
                   },
@@ -162,7 +257,7 @@ class FaithControlHome extends StatelessWidget {
                 _ToolButton(
                   icon: Icons.receipt_long_outlined,
                   title: 'Communication Log',
-                  subtitle: 'ثبت و بررسی Packetها',
+                  subtitle: 'ثبت رویدادهای ارتباطی',
                   onTap: () {
                     Navigator.push(
                       context,
@@ -176,12 +271,56 @@ class FaithControlHome extends StatelessWidget {
                 _ToolButton(
                   icon: Icons.gamepad_outlined,
                   title: 'Controller',
-                  subtitle: 'کنترل پهپاد — در حال توسعه',
+                  subtitle: 'کنترل پرواز — فعلاً غیرفعال',
                   enabled: false,
                   onTap: () {},
                 ),
 
-                const SizedBox(height: 20),
+                const SizedBox(height: 18),
+
+                if (usbDevices.isNotEmpty)
+                  ...usbDevices.asMap().entries.map(
+                    (entry) {
+                      final index = entry.key;
+                      final device = entry.value;
+
+                      return Card(
+                        color: const Color(0xFF10161E),
+                        child: ListTile(
+                          leading: const Icon(
+                            Icons.usb,
+                            color: Color(0xFF00C8FF),
+                          ),
+                          title: Text(
+                            device['productName']?.toString() ??
+                                'USB Device',
+                          ),
+                          subtitle: Text(
+                            'VID: ${device['vendorId']}  '
+                            'PID: ${device['productId']}',
+                          ),
+                          trailing: IconButton(
+                            icon: const Icon(Icons.link),
+                            onPressed: () async {
+                              final result =
+                                  await NativeUsb.requestPermission(index);
+
+                              if (!mounted) return;
+
+                              ScaffoldMessenger.of(context)
+                                  .showSnackBar(
+                                SnackBar(
+                                  content: Text(result),
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+
+                const SizedBox(height: 12),
 
                 Container(
                   padding: const EdgeInsets.all(14),
@@ -189,23 +328,22 @@ class FaithControlHome extends StatelessWidget {
                     color: const Color(0xFF10161E),
                     borderRadius: BorderRadius.circular(14),
                     border: Border.all(
-                      color: Colors.white.withOpacity(0.06),
+                      color: Colors.white.withOpacity(.06),
                     ),
                   ),
                   child: const Row(
                     children: [
                       Icon(
                         Icons.shield_outlined,
-                        size: 20,
                         color: Colors.greenAccent,
                       ),
                       SizedBox(width: 10),
                       Expanded(
                         child: Text(
-                          'حالت ایمن فعال است؛ فعلاً هیچ فرمان پروازی ارسال نمی‌شود.',
+                          'حالت ایمن فعال است؛ هیچ فرمان پروازی ارسال نمی‌شود.',
                           style: TextStyle(
-                            fontSize: 12,
                             color: Colors.white70,
+                            fontSize: 12,
                           ),
                         ),
                       ),
@@ -222,7 +360,15 @@ class FaithControlHome extends StatelessWidget {
 }
 
 class _ConnectionCard extends StatelessWidget {
-  const _ConnectionCard();
+  final bool connected;
+  final bool scanning;
+  final VoidCallback onConnect;
+
+  const _ConnectionCard({
+    required this.connected,
+    required this.scanning,
+    required this.onConnect,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -237,7 +383,7 @@ class _ConnectionCard extends StatelessWidget {
         ),
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
-          color: Colors.white.withOpacity(0.07),
+          color: Colors.white.withOpacity(.07),
         ),
       ),
       child: Column(
@@ -249,30 +395,36 @@ class _ConnectionCard extends StatelessWidget {
                 height: 52,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: Colors.redAccent.withOpacity(0.12),
+                  color: connected
+                      ? Colors.greenAccent.withOpacity(.12)
+                      : Colors.redAccent.withOpacity(.12),
                 ),
-                child: const Icon(
-                  Icons.wifi_off,
-                  color: Colors.redAccent,
+                child: Icon(
+                  connected ? Icons.usb : Icons.usb_off,
+                  color: connected
+                      ? Colors.greenAccent
+                      : Colors.redAccent,
                   size: 27,
                 ),
               ),
               const SizedBox(width: 14),
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      'اتصال پهپاد',
+                    const Text(
+                      'اتصال USB',
                       style: TextStyle(
                         fontSize: 17,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
-                    SizedBox(height: 4),
+                    const SizedBox(height: 4),
                     Text(
-                      'C-FLY Faith 2 Pro',
-                      style: TextStyle(
+                      connected
+                          ? 'دستگاه USB شناسایی شد'
+                          : 'در انتظار اتصال',
+                      style: const TextStyle(
                         color: Colors.white54,
                         fontSize: 12,
                       ),
@@ -280,40 +432,34 @@ class _ConnectionCard extends StatelessWidget {
                   ],
                 ),
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 6,
-                ),
-                decoration: BoxDecoration(
-                  color: Colors.redAccent.withOpacity(0.12),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: const Text(
-                  'قطع',
-                  style: TextStyle(
-                    color: Colors.redAccent,
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                  ),
+              Text(
+                connected ? 'متصل' : 'قطع',
+                style: TextStyle(
+                  color: connected
+                      ? Colors.greenAccent
+                      : Colors.redAccent,
+                  fontWeight: FontWeight.bold,
                 ),
               ),
             ],
           ),
-
           const SizedBox(height: 18),
-
           SizedBox(
             width: double.infinity,
             height: 48,
             child: FilledButton.icon(
-              onPressed: () {},
-              icon: const Icon(Icons.link),
-              label: const Text(
-                'اتصال',
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                ),
+              onPressed: scanning ? null : onConnect,
+              icon: scanning
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                      ),
+                    )
+                  : const Icon(Icons.search),
+              label: Text(
+                scanning ? 'در حال بررسی...' : 'بررسی اتصال',
               ),
             ),
           ),
@@ -344,16 +490,12 @@ class _StatusCard extends StatelessWidget {
         color: const Color(0xFF10161E),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: Colors.white.withOpacity(0.05),
+          color: Colors.white.withOpacity(.05),
         ),
       ),
       child: Row(
         children: [
-          Icon(
-            icon,
-            color: color,
-            size: 25,
-          ),
+          Icon(icon, color: color, size: 25),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -372,7 +514,7 @@ class _StatusCard extends StatelessWidget {
                   value,
                   style: TextStyle(
                     color: color,
-                    fontSize: 15,
+                    fontSize: 13,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
@@ -402,10 +544,8 @@ class _ToolButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final opacity = enabled ? 1.0 : 0.4;
-
     return Opacity(
-      opacity: opacity,
+      opacity: enabled ? 1 : .4,
       child: Container(
         margin: const EdgeInsets.only(bottom: 10),
         child: Material(
@@ -439,7 +579,6 @@ class _ToolButton extends StatelessWidget {
                           title,
                           style: const TextStyle(
                             fontWeight: FontWeight.bold,
-                            fontSize: 14,
                           ),
                         ),
                         const SizedBox(height: 3),
@@ -468,27 +607,100 @@ class _ToolButton extends StatelessWidget {
 }
 
 class DiagnosticsPage extends StatelessWidget {
-  const DiagnosticsPage({super.key});
+  final List<Map<String, dynamic>> devices;
+
+  const DiagnosticsPage({
+    super.key,
+    required this.devices,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return const _SimplePage(
-      title: 'Diagnostics',
-      icon: Icons.build_outlined,
-      message: 'بخش Diagnostics در مرحله بعد فعال می‌شود.',
+    return Scaffold(
+      appBar: AppBar(title: const Text('Diagnostics')),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          _DiagnosticRow(
+            title: 'USB',
+            value: devices.isEmpty ? 'هیچ دستگاهی' : 'دستگاه شناسایی شد',
+            ok: devices.isNotEmpty,
+          ),
+          const _DiagnosticRow(
+            title: 'Telemetry',
+            value: 'در انتظار پروتکل',
+            ok: false,
+          ),
+          const _DiagnosticRow(
+            title: 'Gimbal',
+            value: 'در انتظار ارتباط',
+            ok: false,
+          ),
+          const _DiagnosticRow(
+            title: 'Flight Control',
+            value: 'غیرفعال — حالت ایمن',
+            ok: true,
+          ),
+          const SizedBox(height: 20),
+          Text(
+            'دستگاه‌های USB: ${devices.length}',
+            style: const TextStyle(
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DiagnosticRow extends StatelessWidget {
+  final String title;
+  final String value;
+  final bool ok;
+
+  const _DiagnosticRow({
+    required this.title,
+    required this.value,
+    required this.ok,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      color: const Color(0xFF10161E),
+      child: ListTile(
+        leading: Icon(
+          ok ? Icons.check_circle : Icons.info_outline,
+          color: ok ? Colors.greenAccent : Colors.orangeAccent,
+        ),
+        title: Text(title),
+        subtitle: Text(value),
+      ),
     );
   }
 }
 
 class RawDataPage extends StatelessWidget {
-  const RawDataPage({super.key});
+  final List<Map<String, dynamic>> devices;
+
+  const RawDataPage({
+    super.key,
+    required this.devices,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return const _SimplePage(
-      title: 'Raw Data',
-      icon: Icons.data_object,
-      message: 'دریافت داده خام در مرحله بعد اضافه می‌شود.',
+    return Scaffold(
+      appBar: AppBar(title: const Text('Raw Data')),
+      body: Center(
+        child: Text(
+          devices.isEmpty
+              ? 'هنوز دستگاه USB شناسایی نشده است.'
+              : 'دستگاه شناسایی شد.\nدریافت Packet در مرحله بعد فعال می‌شود.',
+          textAlign: TextAlign.center,
+        ),
+      ),
     );
   }
 }
@@ -498,54 +710,43 @@ class LogsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const _SimplePage(
-      title: 'Communication Log',
-      icon: Icons.receipt_long_outlined,
-      message: 'سیستم ثبت Packet در مرحله بعد اضافه می‌شود.',
+    return Scaffold(
+      appBar: AppBar(title: const Text('Communication Log')),
+      body: const Center(
+        child: Text(
+          'ثبت Packetها در مرحله بعد فعال می‌شود.',
+        ),
+      ),
     );
   }
 }
 
-class _SimplePage extends StatelessWidget {
-  final String title;
-  final IconData icon;
-  final String message;
-
-  const _SimplePage({
-    required this.title,
-    required this.icon,
-    required this.message,
-  });
+class SettingsPage extends StatelessWidget {
+  const SettingsPage({super.key});
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: Text(title),
-      ),
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(30),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                icon,
-                size: 60,
-                color: const Color(0xFF00C8FF),
-              ),
-              const SizedBox(height: 20),
-              Text(
-                message,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: Colors.white70,
-                  fontSize: 15,
-                ),
-              ),
-            ],
+      appBar: AppBar(title: const Text('Settings')),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: const [
+          ListTile(
+            leading: Icon(Icons.info_outline),
+            title: Text('FaithControl'),
+            subtitle: Text('نسخه 0.1 — Diagnostics'),
           ),
-        ),
+          ListTile(
+            leading: Icon(Icons.security_outlined),
+            title: Text('Safety Mode'),
+            subtitle: Text('فعال — بدون فرمان پروازی'),
+          ),
+          ListTile(
+            leading: Icon(Icons.usb),
+            title: Text('USB'),
+            subtitle: Text('Android USB Host'),
+          ),
+        ],
       ),
     );
   }
