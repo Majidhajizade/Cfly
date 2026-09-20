@@ -854,7 +854,12 @@ class CameraPage extends StatelessWidget {
 
 
 class DiagnosticsPage extends StatefulWidget {
-  const DiagnosticsPage({super.key});
+  final List<Map<String, dynamic>> usbDevices;
+
+  const DiagnosticsPage({
+    super.key,
+    this.usbDevices = const [],
+  });
 
   @override
   State<DiagnosticsPage> createState() => _DiagnosticsPageState();
@@ -1047,7 +1052,7 @@ class _DiagnosticsPageState extends State<DiagnosticsPage> {
                   children: [
                     StateBadge(
                       text: connected ? "DEVICE DETECTED" : "NOT DETECTED",
-                      good: connected,
+                      active: connected,
                     ),
                     const Spacer(),
                     IconButton(
@@ -1068,43 +1073,38 @@ class _DiagnosticsPageState extends State<DiagnosticsPage> {
 
                 if (!connected && !_loading)
                   const Info(
-                    label: "Status",
-                    value: "No USB device detected",
+                    "Status",
+                    "No USB device detected",
                   ),
 
                 if (connected) ...[
                   const SizedBox(height: 4),
 
                   Info(
-                    label: "Device",
-                    value:
-                        _devices.first["productName"]?.toString() ??
+                    "Device",
+                    _devices.first["productName"]?.toString() ??
                         "USB Device",
                   ),
 
                   Info(
-                    label: "Manufacturer",
-                    value:
-                        _devices.first["manufacturerName"]?.toString() ??
+                    "Manufacturer",
+                    _devices.first["manufacturerName"]?.toString() ??
                         "—",
                   ),
 
                   Info(
-                    label: "VID",
-                    value:
-                        _devices.first["vendorId"]?.toString() ?? "—",
+                    "VID",
+                    _devices.first["vendorId"]?.toString() ?? "—",
                   ),
 
                   Info(
-                    label: "PID",
-                    value:
-                        _devices.first["productId"]?.toString() ?? "—",
+                    "PID",
+                    _devices.first["productId"]?.toString() ?? "—",
                   ),
 
                   Info(
-                    label: "Interfaces",
-                    value:
-                        _devices.first["interfaceCount"]?.toString() ?? "—",
+                    "Interfaces",
+                    _devices.first["interfaceCount"]?.toString() ?? "—",
                   ),
 
                   const SizedBox(height: 16),
@@ -1149,7 +1149,7 @@ class _DiagnosticsPageState extends State<DiagnosticsPage> {
 
           const SizedBox(height: 16),
 
-          const DiagnosticGroup(
+          DiagnosticGroup(
             title: "Aircraft",
             icon: Icons.flight_rounded,
             items: [
@@ -1162,7 +1162,7 @@ class _DiagnosticsPageState extends State<DiagnosticsPage> {
 
           const SizedBox(height: 12),
 
-          const DiagnosticGroup(
+          DiagnosticGroup(
             title: "Sensors",
             icon: Icons.sensors_rounded,
             items: [
@@ -1180,7 +1180,7 @@ class _DiagnosticsPageState extends State<DiagnosticsPage> {
 
           const SizedBox(height: 12),
 
-          const DiagnosticGroup(
+          DiagnosticGroup(
             title: "Gimbal",
             icon: Icons.videocam_rounded,
             items: [
@@ -1197,7 +1197,7 @@ class _DiagnosticsPageState extends State<DiagnosticsPage> {
 
           const SizedBox(height: 12),
 
-          const DiagnosticGroup(
+          DiagnosticGroup(
             title: "Camera",
             icon: Icons.camera_alt_rounded,
             items: [
@@ -1243,7 +1243,7 @@ class _UsbInspectorCard extends StatelessWidget {
                 text: details["hasPermission"] == true
                     ? "PERMISSION GRANTED"
                     : "PERMISSION REQUIRED",
-                good: details["hasPermission"] == true,
+                active: details["hasPermission"] == true,
               ),
             ],
           ),
@@ -1251,36 +1251,36 @@ class _UsbInspectorCard extends StatelessWidget {
           const SizedBox(height: 14),
 
           Info(
-            label: "Device",
-            value: details["productName"]?.toString() ?? "—",
+            "Device",
+            details["productName"]?.toString() ?? "—",
           ),
 
           Info(
-            label: "Manufacturer",
-            value: details["manufacturerName"]?.toString() ?? "—",
+            "Manufacturer",
+            details["manufacturerName"]?.toString() ?? "—",
           ),
 
           Info(
-            label: "VID",
-            value: details["vendorId"]?.toString() ?? "—",
+            "VID",
+            details["vendorId"]?.toString() ?? "—",
           ),
 
           Info(
-            label: "PID",
-            value: details["productId"]?.toString() ?? "—",
+            "PID",
+            details["productId"]?.toString() ?? "—",
           ),
 
           Info(
-            label: "Interfaces",
-            value: interfaces.length.toString(),
+            "Interfaces",
+            interfaces.length.toString(),
           ),
 
           const SizedBox(height: 18),
 
           if (interfaces.isEmpty)
             const Info(
-              label: "Inspector",
-              value: "No interface information available",
+              "Inspector",
+              "No interface information available",
             ),
 
           ...List.generate(
@@ -1342,23 +1342,23 @@ class _UsbInterfaceTile extends StatelessWidget {
           const SizedBox(height: 8),
 
           Info(
-            label: "Class",
-            value: data["class"]?.toString() ?? "—",
+            "Class",
+            data["class"]?.toString() ?? "—",
           ),
 
           Info(
-            label: "Subclass",
-            value: data["subclass"]?.toString() ?? "—",
+            "Subclass",
+            data["subclass"]?.toString() ?? "—",
           ),
 
           Info(
-            label: "Protocol",
-            value: data["protocol"]?.toString() ?? "—",
+            "Protocol",
+            data["protocol"]?.toString() ?? "—",
           ),
 
           Info(
-            label: "Endpoints",
-            value: endpoints.length.toString(),
+            "Endpoints",
+            endpoints.length.toString(),
           ),
 
           if (endpoints.isNotEmpty) ...[
@@ -1516,7 +1516,7 @@ class _RawUsbMonitorCard extends StatelessWidget {
             children: [
               StateBadge(
                 text: logging ? "RX ACTIVE" : "STOPPED",
-                good: logging,
+                active: logging,
               ),
 
               const Spacer(),
