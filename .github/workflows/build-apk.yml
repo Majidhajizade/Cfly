@@ -6,6 +6,9 @@ on:
     branches:
       - main
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -31,8 +34,21 @@ jobs:
       - name: Build APK
         run: flutter build apk --debug
 
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
+      - name: Rename APK
+        run: |
+          mkdir -p release
+          cp build/app/outputs/flutter-apk/app-debug.apk release/FaithControl-debug.apk
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
         with:
-          name: FaithControl-debug-apk
-          path: build/app/outputs/flutter-apk/app-debug.apk
+          tag_name: build-${{ github.run_number }}
+          name: FaithControl Build ${{ github.run_number }}
+          body: |
+            FaithControl Android APK
+
+            Build: ${{ github.run_number }}
+            Commit: ${{ github.sha }}
+
+            This is a debug build.
+          files: release/FaithControl-debug.apk
