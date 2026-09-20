@@ -1945,63 +1945,353 @@ class PreFlightPage extends StatelessWidget {
   }
 }
 
+
+
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key});
 
+  void _openDiagnostics(BuildContext context) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => const DiagnosticsPage(),
+      ),
+    );
+  }
+
+  void _openLogs(BuildContext context) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => const DiagnosticLogPage(),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    return const Page(
-      title: 'Settings',
-      subtitle: 'FaithControl configuration',
-      child: Column(
+    return Scaffold(
+      backgroundColor: const Color(0xFFF7F8FA),
+      appBar: AppBar(
+        backgroundColor: const Color(0xFFF7F8FA),
+        elevation: 0,
+        centerTitle: false,
+        title: const Text(
+          'Settings',
+          style: TextStyle(
+            color: Color(0xFF111827),
+            fontSize: 24,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 30),
         children: [
-          SettingsGroup(
-            title: 'Flight',
-            icon: Icons.flight_outlined,
-            items: [
-              'Flight Limits',
-              'Return to Home',
-              'Units',
+          const _SettingsSectionTitle(
+            title: 'Connection',
+          ),
+          _SettingsTile(
+            icon: Icons.usb_rounded,
+            title: 'USB Inspector',
+            subtitle: 'Inspect connected USB devices and endpoints',
+            onTap: () => _openDiagnostics(context),
+          ),
+          const SizedBox(height: 12),
+          _SettingsTile(
+            icon: Icons.receipt_long_rounded,
+            title: 'Diagnostic Log',
+            subtitle: 'View and copy diagnostic information',
+            onTap: () => _openLogs(context),
+          ),
+
+          const SizedBox(height: 28),
+
+          const _SettingsSectionTitle(
+            title: 'Developer',
+          ),
+          _SettingsTile(
+            icon: Icons.bug_report_outlined,
+            title: 'Diagnostics',
+            subtitle: 'USB, connection and system diagnostics',
+            onTap: () => _openDiagnostics(context),
+          ),
+
+          const SizedBox(height: 28),
+
+          const _SettingsSectionTitle(
+            title: 'Application',
+          ),
+          const _SettingsTile(
+            icon: Icons.language_rounded,
+            title: 'Language',
+            subtitle: 'English',
+          ),
+          const SizedBox(height: 12),
+          const _SettingsTile(
+            icon: Icons.info_outline_rounded,
+            title: 'About FaithControl',
+            subtitle: 'C-FLY controller and diagnostics',
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SettingsSectionTitle extends StatelessWidget {
+  final String title;
+
+  const _SettingsSectionTitle({
+    required this.title,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(left: 4, bottom: 10),
+      child: Text(
+        title.toUpperCase(),
+        style: const TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w800,
+          letterSpacing: 1.1,
+          color: Color(0xFF6B7280),
+        ),
+      ),
+    );
+  }
+}
+
+class _SettingsTile extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback? onTap;
+
+  const _SettingsTile({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.all(17),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+              color: const Color(0xFFE5E7EB),
+            ),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x0A000000),
+                blurRadius: 12,
+                offset: Offset(0, 4),
+              ),
             ],
           ),
-          SizedBox(height: 12),
-          SettingsGroup(
-            title: 'Camera',
-            icon: Icons.camera_alt_outlined,
-            items: [
-              'Camera Settings',
-              'Recording',
-              'Phone Audio',
+          child: Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF3F4F6),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Icon(
+                  icon,
+                  color: const Color(0xFF111827),
+                  size: 21,
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF111827),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      subtitle,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        height: 1.35,
+                        color: Color(0xFF6B7280),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (onTap != null)
+                const Icon(
+                  Icons.chevron_right_rounded,
+                  color: Color(0xFF9CA3AF),
+                ),
             ],
           ),
-          SizedBox(height: 12),
-          SettingsGroup(
-            title: 'Gimbal',
-            icon: Icons.threed_rotation,
-            items: [
-              'Gimbal Settings',
-              'Calibration',
-            ],
+        ),
+      ),
+    );
+  }
+}
+
+class DiagnosticLogPage extends StatefulWidget {
+  const DiagnosticLogPage({super.key});
+
+  @override
+  State<DiagnosticLogPage> createState() => _DiagnosticLogPageState();
+}
+
+class _DiagnosticLogPageState extends State<DiagnosticLogPage> {
+  List<String> _log = [];
+  bool _loading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadLog();
+  }
+
+  Future<void> _loadLog() async {
+    setState(() => _loading = true);
+
+    try {
+      final raw = await NativeUsb.rawLog();
+
+      final lines = <String>[
+        '=== FAITHCONTROL DIAGNOSTIC LOG ===',
+        '',
+        '=== USB RAW RX ===',
+        if (raw.isEmpty)
+          'No raw RX data available.'
+        else
+          ...raw,
+        '',
+        '=== END ===',
+      ];
+
+      if (mounted) {
+        setState(() {
+          _log = lines;
+          _loading = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _log = [
+            '=== FAITHCONTROL DIAGNOSTIC LOG ===',
+            '',
+            'ERROR',
+            e.toString(),
+          ];
+          _loading = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _copyLog() async {
+    final text = _log.join('\n');
+
+    await Clipboard.setData(
+      ClipboardData(text: text),
+    );
+
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Diagnostic log copied to clipboard'),
+        duration: Duration(seconds: 2),
+      ),
+    );
+  }
+
+  Future<void> _clearLog() async {
+    try {
+      await NativeUsb.clearLog();
+    } catch (_) {}
+
+    await _loadLog();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFFF7F8FA),
+      appBar: AppBar(
+        backgroundColor: const Color(0xFFF7F8FA),
+        elevation: 0,
+        title: const Text(
+          'Diagnostic Log',
+          style: TextStyle(
+            color: Color(0xFF111827),
+            fontWeight: FontWeight.w800,
           ),
-          SizedBox(height: 12),
-          SettingsGroup(
-            title: 'Safety',
-            icon: Icons.shield_outlined,
-            items: [
-              'Pre-Flight Check',
-              'Warnings',
-              'Emergency Settings',
-            ],
+        ),
+      ),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 14),
+            child: Row(
+              children: [
+                Expanded(
+                  child: ElevatedButton.icon(
+                    onPressed: _loading ? null : _copyLog,
+                    icon: const Icon(Icons.copy_rounded),
+                    label: const Text('Copy Log'),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                OutlinedButton(
+                  onPressed: _loading ? null : _clearLog,
+                  child: const Text('Clear'),
+                ),
+              ],
+            ),
           ),
-          SizedBox(height: 12),
-          SettingsGroup(
-            title: 'About',
-            icon: Icons.info_outline,
-            items: [
-              'FaithControl',
-              'Version',
-              'Safety Information',
-            ],
+          Expanded(
+            child: Container(
+              margin: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+              width: double.infinity,
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: const Color(0xFF111827),
+                borderRadius: BorderRadius.circular(18),
+              ),
+              child: _loading
+                  ? const Center(
+                      child: CircularProgressIndicator(),
+                    )
+                  : SingleChildScrollView(
+                      child: SelectableText(
+                        _log.join('\n'),
+                        style: const TextStyle(
+                          color: Color(0xFFE5E7EB),
+                          fontSize: 11,
+                          height: 1.55,
+                          fontFamily: 'monospace',
+                        ),
+                      ),
+                    ),
+            ),
           ),
         ],
       ),
