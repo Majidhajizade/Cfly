@@ -150,6 +150,35 @@ class NativeUsb {
       );
     } catch (_) {}
   }
+
+  static Future<bool> startAccessoryRx() async {
+    try {
+      final result =
+          await channel.invokeMethod('startAccessoryRx');
+      return result == true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<void> stopAccessoryRx() async {
+    try {
+      await channel.invokeMethod('stopAccessoryRx');
+    } catch (_) {}
+  }
+
+  static Future<Map<String, dynamic>> accessoryRxDetails() async {
+    try {
+      final result =
+          await channel.invokeMethod('accessoryRxDetails');
+
+      if (result == null) return {};
+
+      return Map<String, dynamic>.from(result);
+    } catch (_) {
+      return {};
+    }
+  }
 }
 
 // ============================================================
@@ -939,7 +968,9 @@ class _DiagnosticsPageState
     extends State<DiagnosticsPage> {
 
   Map<String, dynamic> _usbDetails = const {};
+  Map<String, dynamic> _accessoryRx = const {};
   bool _loading = true;
+  bool _rxStarting = false;
 
   @override
   void initState() {
@@ -950,11 +981,13 @@ class _DiagnosticsPageState
   Future<void> _loadDiagnostics() async {
     try {
       final details = await NativeUsb.details();
+      final rx = await NativeUsb.accessoryRxDetails();
 
       if (!mounted) return;
 
       setState(() {
         _usbDetails = details;
+        _accessoryRx = rx;
         _loading = false;
       });
     } catch (_) {
@@ -981,6 +1014,31 @@ class _DiagnosticsPageState
   bool get _hasUsb {
     return widget.usbDevices.isNotEmpty ||
         _usbDetails.isNotEmpty;
+  }
+
+  Future<void> _startAccessoryRx() async {
+    if (_rxStarting) return;
+
+    setState(() {
+      _rxStarting = true;
+    });
+
+    await NativeUsb.startAccessoryRx();
+    await Future<void>.delayed(
+      const Duration(milliseconds: 250),
+    );
+    await _loadDiagnostics();
+
+    if (!mounted) return;
+
+    setState(() {
+      _rxStarting = false;
+    });
+  }
+
+  Future<void> _stopAccessoryRx() async {
+    await NativeUsb.stopAccessoryRx();
+    await _loadDiagnostics();
   }
 
   @override
@@ -1074,6 +1132,16 @@ class _DiagnosticsPageState
                       ),
                     ),
                   ],
+                ),
+
+                const SizedBox(height: 14),
+
+                _AccessoryRxCard(
+                  details: _accessoryRx,
+                  starting: _rxStarting,
+                  onStart: _startAccessoryRx,
+                  onStop: _stopAccessoryRx,
+                  onRefresh: _loadDiagnostics,
                 ),
 
                 const SizedBox(height: 14),
@@ -1201,6 +1269,221 @@ class _DiagnosticsPageState
                   ),
               ],
             ),
+    );
+  }
+}
+
+
+
+class _AccessoryRxCard extends StatelessWidget {
+  final Map<String, dynamic> details;
+  final bool starting;
+  final VoidCallback onStart;
+  final VoidCallback onStop;
+  final VoidCallback onRefresh;
+
+  const _AccessoryRxCard({
+    required this.details,
+    required this.starting,
+    required this.onStart,
+    required this.onStop,
+    required this.onRefresh,
+  });
+
+  String _text(String key) {
+    final value = details[key];
+    if (value == null || value.toString().isEmpty) {
+      return 'Not available';
+    }
+    return value.toString();
+  }
+
+  bool _bool(String key) => details[key] == true;
+
+  @override
+  Widget build(BuildContext context) {
+    final detected = _bool('detected');
+    final permission = _bool('permission');
+    final connected = _bool('connected');
+
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: const Color(0xFFE5E7EB),
+        ),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x08000000),
+            blurRadius: 12,
+            offset: Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                Icons.usb_rounded,
+                color: Color(0xFF374151),
+              ),
+              const SizedBox(width: 10),
+              const Expanded(
+                child: Text(
+                  'USB Accessory RX',
+                  style: TextStyle(
+                    color: Color(0xFF111827),
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              Container(
+                width: 9,
+                height: 9,
+                decoration: BoxDecoration(
+                  color: connected
+                      ? const Color(0xFF22C55E)
+                      : detected
+                          ? const Color(0xFFF59E0B)
+                          : const Color(0xFFD1D5DB),
+                  shape: BoxShape.circle,
+                ),
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 14),
+
+          _DiagnosticRow(
+            label: 'Accessory',
+            value: detected ? 'Detected' : 'Not detected',
+          ),
+          _DiagnosticRow(
+            label: 'Permission',
+            value: permission ? 'Granted' : 'Not granted',
+          ),
+          _DiagnosticRow(
+            label: 'RX Connection',
+            value: connected ? 'Open' : 'Closed',
+          ),
+          _DiagnosticRow(
+            label: 'Manufacturer',
+            value: _text('manufacturer'),
+          ),
+          _DiagnosticRow(
+            label: 'Model',
+            value: _text('model'),
+          ),
+          _DiagnosticRow(
+            label: 'Version',
+            value: _text('version'),
+          ),
+          _DiagnosticRow(
+            label: 'RX Packets',
+            value: _text('rxPackets'),
+          ),
+          _DiagnosticRow(
+            label: 'RX Bytes',
+            value: _text('rxBytes'),
+          ),
+
+          const SizedBox(height: 12),
+
+          Text(
+            'Last HEX',
+            style: const TextStyle(
+              color: Color(0xFF6B7280),
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 5),
+          SelectableText(
+            _text('lastHex'),
+            style: const TextStyle(
+              color: Color(0xFF111827),
+              fontSize: 11,
+              fontFamily: 'monospace',
+              height: 1.35,
+            ),
+          ),
+
+          const SizedBox(height: 10),
+
+          Text(
+            'Last ASCII',
+            style: const TextStyle(
+              color: Color(0xFF6B7280),
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 5),
+          SelectableText(
+            _text('lastAscii'),
+            style: const TextStyle(
+              color: Color(0xFF111827),
+              fontSize: 11,
+              fontFamily: 'monospace',
+              height: 1.35,
+            ),
+          ),
+
+          const SizedBox(height: 14),
+
+          Row(
+            children: [
+              Expanded(
+                child: SizedBox(
+                  height: 44,
+                  child: ElevatedButton.icon(
+                    onPressed:
+                        starting || connected ? null : onStart,
+                    icon: starting
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                            ),
+                          )
+                        : const Icon(Icons.play_arrow_rounded),
+                    label: const Text('Start RX'),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: SizedBox(
+                  height: 44,
+                  child: OutlinedButton.icon(
+                    onPressed: connected ? onStop : null,
+                    icon: const Icon(Icons.stop_rounded),
+                    label: const Text('Stop RX'),
+                  ),
+                ),
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 10),
+
+          SizedBox(
+            width: double.infinity,
+            height: 42,
+            child: TextButton.icon(
+              onPressed: onRefresh,
+              icon: const Icon(Icons.refresh_rounded),
+              label: const Text('Refresh RX Status'),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
