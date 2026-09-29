@@ -12,6 +12,7 @@ import android.hardware.usb.UsbEndpoint
 import android.hardware.usb.UsbInterface
 import android.hardware.usb.UsbManager
 import android.os.Bundle
+import android.util.Log
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -23,6 +24,7 @@ class MainActivity : FlutterActivity() {
 
     private val CHANNEL = "faithcontrol/usb"
     private val USB_PERMISSION = "com.example.cfly.USB_PERMISSION"
+    private val TAG = "FaithControlUSB"
 
     private lateinit var usbManager: UsbManager
 
@@ -63,8 +65,16 @@ class MainActivity : FlutterActivity() {
                         false
                     )
 
+                usbDebug(
+                    "PERMISSION_RESULT granted=$granted, " +
+                    "device=${device?.deviceName ?: "null"}"
+                )
+
                 if (granted && device != null) {
                     selectedDevice = device
+                    usbDebug(
+                        "USB permission granted. selectedDevice=${device.deviceName}"
+                    )
                 }
             }
         }
@@ -187,6 +197,16 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    private fun usbDebug(message: String) {
+        Log.d(TAG, message)
+        rawLog.add(
+            "${System.currentTimeMillis()} USB_DEBUG: $message"
+        )
+        while (rawLog.size > 500) {
+            rawLog.removeAt(0)
+        }
+    }
+
     private fun getUsbDevicesJson(): String {
 
         val array = JSONArray()
@@ -240,6 +260,12 @@ class MainActivity : FlutterActivity() {
             array.put(obj)
         }
 
+        if (usbManager.deviceList.isEmpty()) {
+            usbDebug("NO USB DEVICES visible to UsbManager")
+        }
+
+        usbDebug("USB scan finished.")
+
         return array.toString()
     }
 
@@ -289,6 +315,8 @@ class MainActivity : FlutterActivity() {
                 device,
                 pendingIntent
             )
+
+            usbDebug("UsbManager.requestPermission() called successfully")
 
             result.success(true)
 
