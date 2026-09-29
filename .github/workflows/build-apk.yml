@@ -35,7 +35,7 @@ jobs:
 
       - name: Configure USB permission receiver
         run: |
-          python3 -c 'from pathlib import Path; p=Path("android/app/src/main/AndroidManifest.xml"); t=p.read_text(); r="    <receiver\\n        android:name=\".UsbPermissionReceiver\"\\n        android:exported=\"false\" />"; p.write_text(t.replace("</application>", r+"\\n\\n</application>", 1)) if "android:name=\".UsbPermissionReceiver\"" not in t else None'
+          python3 -c "from pathlib import Path; import xml.etree.ElementTree as ET; p=Path('android/app/src/main/AndroidManifest.xml'); t=p.read_text(); r='    <receiver\\n        android:name=\".UsbPermissionReceiver\"\\n        android:exported=\"false\" />'; p.write_text(t.replace('</application>', r+'\\n\\n</application>', 1)) if 'android:name=\".UsbPermissionReceiver\"' not in t else None; ET.parse(p); print('Manifest XML validation: OK')"
           echo "=== VERIFY RECEIVER ==="
           grep -n -A3 -B1 "UsbPermissionReceiver" android/app/src/main/AndroidManifest.xml
 
