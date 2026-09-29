@@ -166,14 +166,48 @@ class _FaithHomeState extends State<FaithHome> {
 
     setState(() => scanning = true);
 
-    final devices = await NativeUsb.devices();
+    try {
+      final devices = await NativeUsb.devices();
 
-    if (!mounted) return;
+      if (!mounted) return;
 
-    setState(() {
-      usbDevices = devices;
-      scanning = false;
-    });
+      setState(() {
+        usbDevices = devices;
+      });
+
+      // Request Android USB permission for the first detected
+      // device that does not already have permission.
+      for (var i = 0; i < devices.length; i++) {
+        final device = devices[i];
+        final permission = device['permission'] == true;
+
+        if (!permission) {
+          await NativeUsb.requestPermission(i);
+          break;
+        }
+      }
+
+      // Refresh the device list after the permission dialog.
+      final refreshed = await NativeUsb.devices();
+
+      if (!mounted) return;
+
+      setState(() {
+        usbDevices = refreshed;
+      });
+    } catch (_) {
+      if (!mounted) return;
+
+      setState(() {
+        usbDevices = [];
+      });
+    } finally {
+      if (!mounted) return;
+
+      setState(() {
+        scanning = false;
+      });
+    }
   }
 
   @override
