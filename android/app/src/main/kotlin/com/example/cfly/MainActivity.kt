@@ -419,7 +419,7 @@ class MainActivity : FlutterActivity() {
                     10001,
                     intent,
                     PendingIntent.FLAG_UPDATE_CURRENT or
-                        PendingIntent.FLAG_MUTABLE
+                        PendingIntent.FLAG_IMMUTABLE
                 )
 
             usbManager.requestPermission(
@@ -484,7 +484,7 @@ class MainActivity : FlutterActivity() {
                     index,
                     intent,
                     PendingIntent.FLAG_UPDATE_CURRENT or
-                        PendingIntent.FLAG_MUTABLE
+                        PendingIntent.FLAG_IMMUTABLE
                 )
 
             usbManager.requestPermission(
