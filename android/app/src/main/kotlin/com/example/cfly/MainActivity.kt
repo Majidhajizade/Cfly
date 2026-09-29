@@ -50,6 +50,11 @@ class MainActivity : FlutterActivity() {
                 intent: Intent
             ) {
 
+                usbDebug(
+                    "PERMISSION_BROADCAST action=${intent.action}, " +
+                    "extras=${intent.extras?.keySet()?.joinToString(",") ?: "none"}"
+                )
+
                 if (intent.action != USB_PERMISSION) {
                     return
                 }
