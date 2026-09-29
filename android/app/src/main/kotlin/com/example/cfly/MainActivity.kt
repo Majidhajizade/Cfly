@@ -264,6 +264,27 @@ class MainActivity : FlutterActivity() {
             usbDebug("NO USB DEVICES visible to UsbManager")
         }
 
+        val accessories = usbManager.accessoryList
+
+        if (accessories == null || accessories.isEmpty()) {
+            usbDebug("NO USB ACCESSORIES visible to UsbManager")
+        } else {
+            usbDebug("USB ACCESSORY count=${accessories.size}")
+
+            for (accessory in accessories) {
+                usbDebug(
+                    "ACCESSORY manufacturer=${accessory.manufacturer}, " +
+                    "model=${accessory.model}, " +
+                    "version=${accessory.version}, " +
+                    "description=${accessory.description}, " +
+                    "uri=${accessory.uri}, " +
+                    "permission=${usbManager.hasPermission(accessory)}"
+                )
+            }
+        }
+
+        usbDebug("USB accessory scan finished.")
+
         usbDebug("USB scan finished.")
 
         return array.toString()
