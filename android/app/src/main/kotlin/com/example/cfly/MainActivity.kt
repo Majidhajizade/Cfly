@@ -416,12 +416,17 @@ class MainActivity : FlutterActivity() {
                 return
             }
 
-            val intent = Intent(USB_PERMISSION).apply {
-                setPackage(packageName)
-            }
+            val intent =
+                Intent(
+                    this,
+                    UsbPermissionReceiver::class.java
+                ).apply {
+                    action = USB_PERMISSION
+                }
 
             usbDebug(
-                "ACCESSORY_PERMISSION intent package=$packageName"
+                "ACCESSORY_PERMISSION explicit receiver=" +
+                    UsbPermissionReceiver::class.java.name
             )
 
             val pendingIntent =

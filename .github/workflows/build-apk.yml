@@ -33,6 +33,12 @@ jobs:
             echo "Flutter project already exists - preserving Android native files"
           fi
 
+      - name: Configure USB permission receiver
+        run: |
+          python3 -c 'from pathlib import Path; p=Path("android/app/src/main/AndroidManifest.xml"); t=p.read_text(); r="    <receiver\\n        android:name=\".UsbPermissionReceiver\"\\n        android:exported=\"false\" />"; p.write_text(t.replace("</application>", r+"\\n\\n</application>", 1)) if "android:name=\".UsbPermissionReceiver\"" not in t else None'
+          echo "=== VERIFY RECEIVER ==="
+          grep -n -A3 -B1 "UsbPermissionReceiver" android/app/src/main/AndroidManifest.xml
+
       - name: Get dependencies
         run: flutter pub get
 
