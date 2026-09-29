@@ -84,6 +84,8 @@ class MainActivity : FlutterActivity() {
     ) {
         super.onCreate(savedInstanceState)
 
+        logUsbIntent("ON_CREATE", intent)
+
         usbManager =
             getSystemService(
                 Context.USB_SERVICE
@@ -94,6 +96,59 @@ class MainActivity : FlutterActivity() {
             IntentFilter(USB_PERMISSION),
             Context.RECEIVER_NOT_EXPORTED
         )
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+
+        logUsbIntent("ON_NEW_INTENT", intent)
+    }
+
+    private fun logUsbIntent(source: String, intent: Intent?) {
+        if (intent == null) {
+            usbDebug("$source intent=null")
+            return
+        }
+
+        usbDebug(
+            "$source action=${intent.action}, " +
+            "type=${intent.type}, " +
+            "data=${intent.dataString}, " +
+            "categories=${intent.categories}"
+        )
+
+        val device =
+            intent.getParcelableExtra(
+                UsbManager.EXTRA_DEVICE,
+                UsbDevice::class.java
+            )
+
+        if (device != null) {
+            usbDebug(
+                "$source USB_DEVICE name=${device.deviceName}, " +
+                "VID=${device.vendorId}, " +
+                "PID=${device.productId}, " +
+                "product=${device.productName}, " +
+                "manufacturer=${device.manufacturerName}"
+            )
+        }
+
+        val accessory =
+            intent.getParcelableExtra(
+                UsbManager.EXTRA_ACCESSORY,
+                android.hardware.usb.UsbAccessory::class.java
+            )
+
+        if (accessory != null) {
+            usbDebug(
+                "$source USB_ACCESSORY manufacturer=${accessory.manufacturer}, " +
+                "model=${accessory.model}, " +
+                "version=${accessory.version}, " +
+                "description=${accessory.description}, " +
+                "uri=${accessory.uri}"
+            )
+        }
     }
 
     override fun onDestroy() {
