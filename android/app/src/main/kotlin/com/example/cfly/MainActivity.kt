@@ -29,6 +29,7 @@ class MainActivity : FlutterActivity() {
     private lateinit var usbManager: UsbManager
 
     private var selectedDevice: UsbDevice? = null
+    private var selectedAccessory: android.hardware.usb.UsbAccessory? = null
     private var connection: UsbDeviceConnection? = null
     private var claimedInterface: UsbInterface? = null
     private var readEndpoint: UsbEndpoint? = null
@@ -75,6 +76,29 @@ class MainActivity : FlutterActivity() {
                     usbDebug(
                         "USB permission granted. selectedDevice=${device.deviceName}"
                     )
+                }
+
+                val accessory =
+                    intent.getParcelableExtra(
+                        UsbManager.EXTRA_ACCESSORY,
+                        android.hardware.usb.UsbAccessory::class.java
+                    )
+
+                if (accessory != null) {
+                    usbDebug(
+                        "PERMISSION_ACCESSORY_RESULT granted=$granted, " +
+                        "manufacturer=${accessory.manufacturer}, " +
+                        "model=${accessory.model}, " +
+                        "description=${accessory.description}"
+                    )
+
+                    if (granted) {
+                        selectedAccessory = accessory
+                        usbDebug(
+                            "USB accessory permission granted. " +
+                            "selectedAccessory=${accessory.model}"
+                        )
+                    }
                 }
             }
         }
@@ -201,6 +225,10 @@ class MainActivity : FlutterActivity() {
                         index,
                         result
                     )
+                }
+
+                "requestUsbAccessoryPermission" -> {
+                    requestUsbAccessoryPermission(result)
                 }
 
                 "getUsbDetails" -> {
@@ -343,6 +371,78 @@ class MainActivity : FlutterActivity() {
         usbDebug("USB scan finished.")
 
         return array.toString()
+    }
+
+    private fun requestUsbAccessoryPermission(
+        result: MethodChannel.Result
+    ) {
+        try {
+            val accessories = usbManager.accessoryList
+
+            if (accessories == null || accessories.isEmpty()) {
+                usbDebug(
+                    "REQUEST_ACCESSORY_PERMISSION failed: no USB accessory"
+                )
+                result.error(
+                    "NO_USB_ACCESSORY",
+                    "No USB accessory found",
+                    null
+                )
+                return
+            }
+
+            val accessory = accessories[0]
+
+            usbDebug(
+                "REQUEST_ACCESSORY_PERMISSION " +
+                "manufacturer=${accessory.manufacturer}, " +
+                "model=${accessory.model}, " +
+                "version=${accessory.version}, " +
+                "description=${accessory.description}, " +
+                "alreadyGranted=${usbManager.hasPermission(accessory)}"
+            )
+
+            if (usbManager.hasPermission(accessory)) {
+                selectedAccessory = accessory
+                usbDebug(
+                    "USB accessory permission already granted."
+                )
+                result.success(true)
+                return
+            }
+
+            val intent = Intent(USB_PERMISSION)
+
+            val pendingIntent =
+                PendingIntent.getBroadcast(
+                    this,
+                    10001,
+                    intent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or
+                        PendingIntent.FLAG_MUTABLE
+                )
+
+            usbManager.requestPermission(
+                accessory,
+                pendingIntent
+            )
+
+            usbDebug(
+                "UsbManager.requestPermission(accessory) called successfully"
+            )
+
+            result.success(true)
+        } catch (e: Exception) {
+            usbDebug(
+                "REQUEST_ACCESSORY_PERMISSION error=${e.message}"
+            )
+
+            result.error(
+                "USB_ACCESSORY_PERMISSION_ERROR",
+                e.message,
+                null
+            )
+        }
     }
 
     private fun requestUsbPermission(

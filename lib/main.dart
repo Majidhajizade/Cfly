@@ -75,6 +75,19 @@ class NativeUsb {
     }
   }
 
+  static Future<bool> requestAccessoryPermission() async {
+    try {
+      final result =
+          await channel.invokeMethod(
+        'requestUsbAccessoryPermission',
+      );
+
+      return result == true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   static Future<Map<String, dynamic>> details() async {
     try {
       final result =
@@ -186,6 +199,10 @@ class _FaithHomeState extends State<FaithHome> {
           break;
         }
       }
+
+      // C-FLY2 uses an Android USB accessory named DataProxy.
+      // Request accessory permission without sending any data.
+      await NativeUsb.requestAccessoryPermission();
 
       // Refresh the device list after the permission dialog.
       final refreshed = await NativeUsb.devices();
