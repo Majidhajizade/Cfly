@@ -31,6 +31,20 @@ class MainActivity : FlutterActivity() {
     private var selectedDevice: UsbDevice? = null
     private var selectedAccessory: android.hardware.usb.UsbAccessory? = null
     private var connection: UsbDeviceConnection? = null
+
+private var accessoryConnection: android.os.ParcelFileDescriptor? = null
+private var accessoryInputStream: java.io.FileInputStream? = null
+private var accessoryReaderThread: Thread? = null
+
+@Volatile
+private var accessoryRxRunning = false
+
+private var accessoryRxBytes: Long = 0
+private var accessoryRxPackets: Long = 0
+private var accessoryLastRxTimestamp: Long = 0
+
+private var accessoryLastHex: String = ""
+private var accessoryLastAscii: String = ""
     private var claimedInterface: UsbInterface? = null
     private var readEndpoint: UsbEndpoint? = null
 
@@ -232,6 +246,19 @@ class MainActivity : FlutterActivity() {
                     )
                 }
 
+                "startAccessoryRx" -> {
+                    result.success(startAccessoryRx())
+                }
+
+                "stopAccessoryRx" -> {
+                    stopAccessoryRx()
+                    result.success(true)
+                }
+
+                "accessoryRxDetails" -> {
+                    result.success(accessoryRxDetails())
+                }
+
                 "requestUsbAccessoryPermission" -> {
                     requestUsbAccessoryPermission(result)
                 }
@@ -285,7 +312,200 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    private fun usbDebug(message: String) {
+
+private fun startAccessoryRx(): Boolean {
+    try {
+        val accessories = usbManager.accessoryList
+
+        if (accessories == null || accessories.isEmpty()) {
+            usbDebug("ACCESSORY_RX failed: no USB accessory")
+            return false
+        }
+
+        val accessory = accessories[0]
+
+        usbDebug(
+            "ACCESSORY_RX open requested " +
+                "manufacturer=${accessory.manufacturer}, " +
+                "model=${accessory.model}, " +
+                "version=${accessory.version}, " +
+                "permission=${usbManager.hasPermission(accessory)}"
+        )
+
+        if (!usbManager.hasPermission(accessory)) {
+            usbDebug("ACCESSORY_RX failed: permission=false")
+            return false
+        }
+
+        stopAccessoryRx()
+
+        val pfd = usbManager.openAccessory(accessory)
+
+        if (pfd == null) {
+            usbDebug("ACCESSORY_RX failed: openAccessory returned null")
+            return false
+        }
+
+        accessoryConnection = pfd
+        accessoryInputStream =
+            java.io.FileInputStream(pfd.fileDescriptor)
+
+        accessoryRxRunning = true
+        accessoryRxBytes = 0
+        accessoryRxPackets = 0
+        accessoryLastRxTimestamp = 0
+        accessoryLastHex = ""
+        accessoryLastAscii = ""
+
+        usbDebug(
+            "ACCESSORY_RX CONNECTION_OPENED " +
+                "model=${accessory.model}"
+        )
+
+        accessoryReaderThread = Thread {
+            val buffer = ByteArray(16384)
+
+            while (accessoryRxRunning) {
+                try {
+                    val count =
+                        accessoryInputStream?.read(buffer) ?: -1
+
+                    if (count < 0) {
+                        usbDebug("ACCESSORY_RX EOF")
+                        break
+                    }
+
+                    if (count == 0) {
+                        continue
+                    }
+
+                    accessoryRxBytes += count
+                    accessoryRxPackets++
+                    accessoryLastRxTimestamp =
+                        System.currentTimeMillis()
+
+                    val hex =
+                        buffer.copyOfRange(0, count)
+                            .joinToString(" ") {
+                                "%02X".format(it.toInt() and 0xFF)
+                            }
+
+                    val ascii =
+                        buffer.copyOfRange(0, count)
+                            .map { b ->
+                                val value = b.toInt() and 0xFF
+                                if (value in 32..126) {
+                                    value.toChar()
+                                } else {
+                                    '.'
+                                }
+                            }
+                            .joinToString("")
+
+                    accessoryLastHex =
+                        if (hex.length > 1024) {
+                            hex.take(1024) + " ..."
+                        } else {
+                            hex
+                        }
+
+                    accessoryLastAscii =
+                        if (ascii.length > 512) {
+                            ascii.take(512) + " ..."
+                        } else {
+                            ascii
+                        }
+
+                    usbDebug(
+                        "ACCESSORY_RX packet=$accessoryRxPackets " +
+                            "bytes=$count " +
+                            "total=$accessoryRxBytes " +
+                            "hex=$accessoryLastHex " +
+                            "ascii=$accessoryLastAscii"
+                    )
+                } catch (e: Exception) {
+                    if (accessoryRxRunning) {
+                        usbDebug(
+                            "ACCESSORY_RX read error=${e.message}"
+                        )
+                    }
+                    break
+                }
+            }
+
+            accessoryRxRunning = false
+
+            usbDebug(
+                "ACCESSORY_RX reader stopped " +
+                    "packets=$accessoryRxPackets " +
+                    "bytes=$accessoryRxBytes"
+            )
+        }.apply {
+            name = "FaithControl-Accessory-RX"
+            start()
+        }
+
+        return true
+    } catch (e: Exception) {
+        accessoryRxRunning = false
+
+        usbDebug(
+            "ACCESSORY_RX open error=${e.message}"
+        )
+
+        return false
+    }
+}
+
+private fun stopAccessoryRx() {
+    accessoryRxRunning = false
+
+    try {
+        accessoryReaderThread?.interrupt()
+    } catch (_: Exception) {
+    }
+
+    accessoryReaderThread = null
+
+    try {
+        accessoryInputStream?.close()
+    } catch (_: Exception) {
+    }
+
+    accessoryInputStream = null
+
+    try {
+        accessoryConnection?.close()
+    } catch (_: Exception) {
+    }
+
+    accessoryConnection = null
+}
+
+private fun accessoryRxDetails(): Map<String, Any?> {
+    val accessory =
+        usbManager.accessoryList?.firstOrNull()
+
+    return mapOf(
+        "detected" to (accessory != null),
+        "permission" to (
+            accessory != null &&
+                usbManager.hasPermission(accessory)
+        ),
+        "connected" to accessoryRxRunning,
+        "manufacturer" to accessory?.manufacturer,
+        "model" to accessory?.model,
+        "version" to accessory?.version,
+        "description" to accessory?.description,
+        "rxBytes" to accessoryRxBytes,
+        "rxPackets" to accessoryRxPackets,
+        "lastRxTimestamp" to accessoryLastRxTimestamp,
+        "lastHex" to accessoryLastHex,
+        "lastAscii" to accessoryLastAscii
+    )
+}
+
+private fun usbDebug(message: String) {
         Log.d(TAG, message)
         rawLog.add(
             "${System.currentTimeMillis()} USB_DEBUG: $message"
